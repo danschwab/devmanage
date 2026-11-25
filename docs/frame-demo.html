@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frame Demo</title>
+<!-- Standalone mock-up of docs/notes/frame-and-controls-plan.md: fake data, no app code. Delete when the plan's step 5 lands. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=add,arrow_back,arrow_forward,bookmark,build,calendar_month,cell_merge,check,close,content_copy,dark_mode,dashboard,delete,drag_indicator,edit,edit_note,error,expand_content,grid_view,info,local_shipping,lock,lock_open,logout,menu,more_vert,notifications,notifications_off,print,redo,refresh,restore_from_trash,search,share,sticky_note_2,table,tune,undo,vertical_align_top,visibility,warning" />
+<link rel="stylesheet" href="css/theme.css">
+<script src="js/vendor/vue.global.prod.js"></script>
+<style>
+/* ---------- Demo shell (not part of the design) ---------- */
+html, body { height: 100%; margin: 0; }
+body {
+    display: flex; flex-direction: column;
+    font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #2a2e36; color: #222;
+}
+.demo-panel {
+    flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px;
+    padding: 8px 16px; background: #1f232b; color: #e8e8e8;
+}
+.demo-panel b { color: #fff; }
+.demo-panel .group { display: flex; align-items: center; gap: 4px; }
+.demo-panel .group > span { color: #9aa3b2; margin-right: 2px; }
+.demo-panel button, .demo-panel select {
+    font: inherit; padding: 3px 9px; border-radius: 3px; border: 1px solid #454c59;
+    background: #2b303a; color: #e8e8e8; cursor: pointer;
+}
+.demo-panel button.on { background: #156bcc; border-color: #156bcc; color: #fff; }
+.demo-panel .hint { flex-basis: 100%; color: #c8d0dc; }
+.demo-panel .hint b { color: #ffd479; }
+#demo { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.stage { flex: 1; min-height: 0; display: flex; justify-content: center; padding: 12px; }
+
+/* ---------- The app's look ----------
+   Colours, sizes and dark mode are the app's own (css/theme.css, linked above). The rules below
+   copy the app's (global.css, styles.css) onto the demo's classes; the app's files aren't linked
+   because their element rules (button, label, th, body) would fight the demo's new layout.
+   The app's compact chrome (theme.css, viewport < 1024px) is applied to a narrow device here. */
+.device {
+    container: device / inline-size;
+    position: relative; width: 100%; height: 100%; display: flex; flex-direction: column;
+    font-family: Arial, sans-serif; font-size: 12pt; line-height: normal;
+    color: var(--color-text); background: var(--color-primary-gradient);
+    border-radius: 6px; overflow: hidden; box-shadow: 0 8px 30px rgba(0, 0, 0, .4); transition: max-width .25s;
+}
+.device.compact { font-size: 10pt; --padding-md: 8px; --padding-lg: 16px; --navbar-height: 50px; }
+.device *, .menu * { transition: background-color .15s ease-in-out, color .15s ease-in-out, opacity .15s ease-in-out, border .15s ease-in-out; }
+.material-symbols-outlined { font-size: 1.25em; line-height: 1; vertical-align: middle; }
+.device ::-webkit-scrollbar { width: 10px; height: 10px; background: var(--color-gray-bg); border-radius: var(--radius-lg); }
+.device ::-webkit-scrollbar-thumb { background: var(--color-gray); border-radius: var(--radius-lg); }
+.spacer { flex: 1 1 0; min-width: 4px; }
+
+/* Buttons (global.css button and its colour classes; .button-symbol) */
+.btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .25em; flex: none; box-sizing: border-box;
+    padding: .375em .5em; border: none; border-radius: var(--radius-md);
+    background-color: var(--accent, var(--color-blue)); color: var(--color-text-inverted);
+    box-shadow: 2px 2px 8px -4px var(--color-shadow);
+    font: inherit; cursor: pointer; white-space: nowrap; user-select: none;
+}
+.btn:hover { background-color: var(--accent-hover, var(--color-blue-hover)); }
+/* Blue on purpose (info), whatever the page's theme */
+.btn.blue { background-color: var(--color-blue); }
+.btn.blue:hover { background-color: var(--color-blue-hover); }
+.btn:disabled { pointer-events: none; opacity: .2; }
+.btn.white { background-color: var(--background-color); color: var(--color-text-light); border: 1px solid var(--color-border); }
+.btn.white:hover { background-color: var(--background-color-hover); }
+.btn.green { background-color: var(--color-green); }
+.btn.green:hover { background-color: var(--color-green-hover); }
+.btn.red { background-color: var(--color-red); }
+.btn.red:hover { background-color: var(--color-red-hover); }
+.btn.orange { background-color: var(--color-orange); }
+.btn.orange:hover { background-color: var(--color-orange-hover); }
+.btn.yellow { background-color: var(--color-yellow); color: var(--color-text); border: 1px solid var(--color-border); }
+.btn.yellow:hover { background-color: var(--color-yellow-hover); }
+.btn.purple { background-color: var(--color-purple); }
+.btn.purple:hover { background-color: var(--color-purple-hover); }
+.btn.gray { background-color: var(--color-gray); border: 1px solid var(--color-border); }
+.btn.gray:hover { background-color: var(--color-gray-hover); }
+.btn.icon { width: 28px; height: 28px; min-width: 0; padding: 0; }
+.btn.small { padding: var(--padding-sm) .5em; font-size: .875em; }
+/* Bars and stacks: related controls are lumped into one joined group, a .button-bar across or a
+   .stack down (the vertical button bar, as styles.css .selection-action-bubble). Members sit 2px
+   apart and only the group's outer corners are round. A dropdown's menu (.menu) is not a member. */
+.button-bar { display: inline-flex; flex: none; gap: var(--padding-sm); }
+.button-bar > :not(.menu):not(:nth-child(1 of :not(.menu))) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.button-bar > :not(.menu):not(:nth-last-child(1 of :not(.menu))) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.button-bar > .btn.on { background-color: var(--accent, var(--color-blue)); color: var(--color-text-inverted); border-color: var(--accent, var(--color-blue)); }
+.stack { display: flex; flex-direction: column; gap: var(--padding-sm); }
+
+/* Fields (global.css input, select) */
+select.select, .menu .field select, .search {
+    box-sizing: border-box; padding: .375em .5em; border: 1px solid var(--color-border); border-radius: var(--radius-md);
+    background-color: var(--background-color); color: var(--color-text); font: inherit; flex: none; max-width: 12em;
+}
+.search { display: flex; align-items: center; gap: .25em; flex: 0 1 14em; min-width: 6em; max-width: none; padding-block: .3em; color: var(--color-text-light); }
+.search:focus-within, .search.active { border-color: var(--link, var(--color-primary)); }
+.search input { flex: 1; min-width: 0; border: 0; outline: 0; padding: 0; background: transparent; color: var(--color-text); font: inherit; }
+.search .count { font-size: .875em; color: var(--link, var(--color-primary)); font-weight: 600; }
+.search .clear { border: 0; background: none; color: var(--color-text-light); cursor: pointer; padding: 0 2px; font-size: 1.1em; }
+input[type="checkbox"] { width: 18px; height: 18px; margin: 0; cursor: pointer; vertical-align: middle; }
+
+/* ---------- One visual language: the element says what a control does ----------
+   Navigate  an <a>: blue text, underlined on hover. Selected, in a set of links (the wide app bar, a
+             breadcrumb trail, the phone's section menu): the lighter blue, underlined in a row, with a
+             stronger bottom border in a box. A lone title (a dashboard card, a phone's page bar, the compact
+             app bar) is black. A link in a box (menu row, card) takes a stronger bottom border instead of
+             an underline. A link standing alone ends in ›, which is never underlined. On a coloured ground
+             (banners, the edit look) links take the text colour, and the › marks them. An icon-only link
+             is a white symbol button with a black icon (a tool's icon is gray).
+   Act       a <button>: filled (blue; green saves; red deletes); tools are white symbol buttons, gray icon.
+   Choose    white buttons; the chosen one filled blue (the Edit side of the mode switch: red).
+   Edit      light red ground, a plain 1px red border all around, and a red block with the editing sign. */
+/* --link and --link-selected are the page's primary and secondary colours (its theme, inside a frame);
+   outside a frame, as in the app bar, they are always blue and light blue */
+a { color: var(--link, var(--color-primary)); font-weight: bold; text-decoration: none; text-underline-offset: .25em; cursor: pointer; }
+a:hover { text-decoration: underline; }
+a[aria-current] { color: var(--link-selected, var(--color-primary-light)); }
+a[aria-current]:hover { text-decoration: none; }
+/* In a row of links, the selected one is also underlined: the app bar's section, a breadcrumb trail's end */
+.app-bar .nav-link[aria-current], .title .crumb ~ .current { color: var(--link-selected, var(--color-primary-light)); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .3em; }
+/* The caret: an inline block, so a link's underline never reaches it */
+a.cell-link::after, a.card-item b::after, a.edit-flag::after, .links a::after { content: '›'; display: inline-block; margin-left: .3em; }
+/* A link on a coloured ground takes the text colour */
+.banner a, a.edit-flag { color: var(--color-text); }
+a.btn { font-weight: normal; }
+a.btn:hover { text-decoration: none; }
+a.btn.white { color: var(--color-text); }
+.edit-flag {
+    display: flex; align-items: center; gap: var(--padding-sm) var(--padding-md); color: var(--color-text);
+    background: linear-gradient(var(--color-red-bg-transparent), var(--color-red-bg-transparent)), var(--background-color);
+    border: 1px solid var(--color-red);
+}
+.edit-sign {
+    align-self: stretch; flex: none; display: flex; align-items: center; justify-content: center; min-width: 1.75em; padding: 0 .3em;
+    background: var(--color-red); color: var(--color-text-inverted);
+}
+/* Small flags: a category card's draft, a dashboard card's chip */
+.edit-flag.inline { display: inline-flex; gap: .35em; padding-right: .4em; border-radius: var(--radius-md); overflow: hidden; font-size: .875em; font-weight: normal; white-space: nowrap; }
+.edit-flag.inline .edit-sign { min-width: 0; padding: 1px .2em; }
+/* The Edit toggle, pressed: filled in the edit red, the editing sign in white */
+.btn.edit-toggle.edit-on { background-color: var(--color-red); border-color: var(--color-red); color: var(--color-text-inverted); }
+.btn.edit-toggle.edit-on:hover { background-color: var(--color-red-hover); }
+.btn.edit-tone { background: linear-gradient(var(--color-red-bg-transparent), var(--color-red-bg-transparent)), var(--background-color); color: var(--color-red); border: 1px solid var(--color-red); }
+/* Alert buttons grow in sideways, so the bar around them doesn't jump: one grid column animates
+   from nothing to the button's own width. Its minimum is 0 (minmax), or the button's padding would
+   hold it open at the start and end; the negative margin takes back the bar's gap. */
+.grow { display: inline-grid; grid-template-columns: minmax(0, 1fr); flex: none; }
+.grow > * { min-width: 0; }
+.grow-enter-active, .grow-leave-active { overflow: hidden; transition: grid-template-columns .3s ease, margin .3s ease, opacity .25s ease; }
+.grow-enter-from, .grow-leave-to { grid-template-columns: minmax(0, 0fr); margin-left: calc(-1 * var(--bar-gap)); opacity: 0; }
+
+/* ---------- App bar (styles.css header nav) ---------- */
+.app-bar {
+    flex: none; position: relative; z-index: 3; display: flex; align-items: center; --bar-gap: var(--padding-md); gap: var(--bar-gap);
+    height: var(--navbar-height); padding-right: var(--padding-md); box-sizing: border-box;
+    background-color: var(--background-color); box-shadow: 0 4px 8px var(--color-shadow);
+    transition: margin-top .2s ease; user-select: none;
+}
+.app-bar.hidden { margin-top: calc(-1 * var(--navbar-height)); }
+.app-bar .logo { height: calc(var(--navbar-height) - 16px); margin: 8px; cursor: pointer; }
+.compact .app-bar .logo { height: calc(var(--navbar-height) - 4px); margin: 2px; }
+.app-bar .nav-link { white-space: nowrap; flex: .1 0 auto; text-align: center; }
+.app-bar .section { color: var(--color-text); font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.critical-strip {
+    flex: none; display: flex; align-items: center; gap: var(--padding-md); padding: var(--padding-sm) var(--padding-md);
+    background: var(--color-red); color: var(--color-text-inverted); position: relative; z-index: 2;
+}
+
+/* ---------- Page (styles.css #app-content: the gradient, the frames on it) ---------- */
+.page { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: var(--padding-md); }
+.page.dashboard {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(240px, 1fr); align-items: stretch;
+    gap: var(--padding-lg); padding: var(--padding-lg); overflow: auto;
+}
+@container device (width < 700px) { .page.dashboard { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 300px; } }
+
+/* ---------- Frame (styles.css .container: page-width unless wide) ---------- */
+.frame {
+    flex: 1; min-height: 0; width: 100%; max-width: var(--page-width-large); display: flex; flex-direction: column; overflow: hidden;
+    background: var(--background-color); border-radius: var(--radius-lg); box-shadow: 0 4px 8px var(--color-shadow);
+}
+.frame.wide, .frame.dashboard-card { max-width: none; }
+/* Theme: a page's own primary and secondary colours. Its links, chosen options and plain buttons take
+   them, as do its table headings (as the app's views theme them today); no stripe, no tinted header.
+   The app bar is outside every frame, so primary nav stays blue and light blue. Gray means no colour. */
+.frame.t-purple { --link: var(--color-purple); --link-selected: var(--color-purple-bg-hover); --accent: var(--color-purple); --accent-hover: var(--color-purple-hover); --theme-head: var(--color-purple); }
+html[data-theme="dark"] .frame.t-purple { --link-selected: var(--color-purple-hover); }
+.frame.t-blue { --theme-head: var(--color-blue); }
+/* The page bar is the page header (.container-header); it never hides and never changes with the mode */
+.page-bar {
+    flex: none; position: relative; z-index: 5; display: flex; align-items: center; --bar-gap: calc(var(--padding-md) / 2); gap: var(--bar-gap);
+    min-height: calc(28px + 2 * var(--padding-md)); box-sizing: border-box; padding: var(--padding-sm) var(--padding-md);
+    flex-wrap: wrap; row-gap: var(--padding-sm);
+    background: var(--background-color); border-bottom: 1px solid var(--color-border);
+    box-shadow: 0 12px 14px -18px var(--color-shadow);
+}
+/* The title group and the tool group: the tools wrap to a second line, whole, before the title shortens */
+.bar-title { display: flex; align-items: center; gap: var(--bar-gap); flex: 0 1 auto; max-width: 100%; min-height: 28px; }
+.bar-tools { display: flex; align-items: center; gap: var(--bar-gap); flex: 0 1 auto; min-width: 0; margin-left: auto; }
+/* The view controls (search, filters) are one joined bar; it can shrink, through its search */
+.bar-tools > .view-bar { flex: 0 1 auto; min-width: 0; }
+.tier-narrow .search { flex-basis: 9em; }
+/* Breadcrumb (styles.css .breadcrumb-path); a lone title is black and wraps rather than ending in … */
+.title { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .5em; min-width: 0; flex: 0 1 auto; font-weight: 600; }
+.title > * { white-space: nowrap; }
+.title .current { color: var(--color-text); white-space: normal; overflow-wrap: anywhere; }
+.dashboard-card .title .current { font-size: 1.1em; }
+.title .sep { color: var(--color-gray); font-weight: 200; }
+/* Related links: beside the breadcrumb, past a divider a little heavier than a hairline; each ends in › */
+.links { display: flex; align-items: center; gap: calc(var(--padding-md) * 1.5); flex: none; margin-left: calc(var(--padding-md) / 2); padding-left: calc(var(--padding-md) * 1.5); border-left: 2px solid var(--color-border); white-space: nowrap; }
+/* Compact card (styles.css .content-header .card) */
+.chip {
+    display: inline-flex; align-items: center; gap: .25em; flex: none; padding: var(--padding-sm) .4em;
+    border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-gray-bg);
+    color: var(--color-text-light); font-size: .875em; white-space: nowrap;
+}
+.alert-btn { padding-inline: .4em; font-weight: bold; }
+
+/* The body is the page's one scroller; in a single-view frame it is also the table's sideways box.
+   Its scrollbar is the standard one (scrollbar-color), the same in Chrome and Firefox. */
+.frame-body {
+    flex: 1; min-height: 0; overflow: auto; position: relative; background: var(--background-color);
+    container-type: inline-size; scrollbar-color: var(--color-primary) var(--color-gray-bg); scrollbar-width: auto;
+}
+.frame-body.multi { overflow-x: hidden; padding: var(--padding-md); display: flex; flex-direction: column; gap: var(--padding-md); }
+/* Header content: the page note and banners at the top of the body (bannerNotifications.js: .card in
+   the severity colour). It scrolls away; it keeps the body's width while the view scrolls sideways. */
+.header-content {
+    position: sticky; left: 0; width: 100cqi; box-sizing: border-box;
+    padding: var(--padding-md);
+}
+.frame-body.multi .header-content { padding: 0; }
+.note, .banner {
+    display: flex; align-items: center; gap: var(--padding-sm) var(--padding-md); padding: var(--padding-md);
+    border: 1px solid var(--color-border); border-radius: var(--radius-lg); color: var(--color-text);
+}
+/* The page note is a white card, first in the stack */
+.note { background: var(--background-color); }
+.banner .txt { flex: 1; min-width: 0; }
+/* Severity colours, as the app's banners draw them (global.css div.<colour>: the light ground, the
+   colour's border; yellow keeps the plain border). Their buttons take the same class (button.<colour>). */
+.banner.red { background: var(--color-red-bg); border-color: var(--color-red); }
+.banner.orange { background: var(--color-orange-bg); border-color: var(--color-orange); }
+.banner.yellow { background: var(--color-yellow-bg); border-color: var(--color-border); }
+.banner.purple { background: var(--color-purple-bg); border-color: var(--color-purple); }
+.banner.white { background: var(--background-color); border-color: var(--color-border); }
+.banner.blue { background: var(--color-blue-bg); border-color: var(--color-blue); }
+.banner.gray { background: var(--color-gray-bg); border-color: var(--color-gray); }
+.banner.green { background: var(--color-green-bg); border-color: var(--color-green); }
+.banner.edit-flag { padding: 0 var(--padding-md) 0 0; border-color: var(--color-red); overflow: hidden; }
+.banner.edit-flag .txt { padding-block: var(--padding-md); }
+.print-header { display: none; }
+
+/* The edit bar: the bottom of the frame in edit mode, in the edit look */
+.edit-bar {
+    flex: none; position: relative; z-index: 5; gap: calc(var(--padding-md) / 2);
+    min-height: calc(28px + 2 * var(--padding-md)); box-sizing: border-box; padding: 0 var(--padding-md) 0 0;
+    box-shadow: 0 -12px 14px -18px var(--color-shadow);
+}
+.edit-bar .edit-sign { width: calc(28px + var(--padding-md)); }
+.edit-title { display: flex; align-items: center; gap: .4em; min-width: 0; white-space: nowrap; overflow: hidden; }
+.edit-title .count { color: var(--color-text-light); }
+
+/* ---------- Table (styles.css th, td; edit states; search highlighting) ---------- */
+table.grid { border-collapse: separate; border-spacing: 0; min-width: 100%; background: var(--background-color); }
+.grid th, .grid td {
+    padding: .5em; border-right: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border);
+    white-space: nowrap; text-align: left; vertical-align: middle; background-color: var(--background-color);
+}
+.grid th:first-child, .grid td:first-child { border-left: 1px solid var(--color-border); }
+.grid.compact th, .grid.compact td { padding: .15em .5em; }
+.grid thead th { position: sticky; top: 0; z-index: 2; background-color: var(--theme-head, var(--color-gray)); color: var(--color-text-inverted); font-weight: 400; }
+.grid.no-sticky thead th { position: static; }
+.grid.no-sticky thead th.frozen, .grid.no-sticky thead th.end { position: sticky; }
+.grid .frozen { position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 var(--color-border); }
+.grid .end { position: sticky; right: 0; z-index: 1; box-shadow: -1px 0 var(--color-border); }
+.grid thead .frozen, .grid thead .end { z-index: 3; }
+/* The sideways cue, in every browser: a column casts a shadow on the side with more to scroll */
+.more-left .grid .frozen { box-shadow: 1px 0 var(--color-border), 6px 0 8px -4px var(--color-shadow); }
+.more-right .grid .end { box-shadow: -1px 0 var(--color-border), -6px 0 8px -4px var(--color-shadow); }
+.grid .sel { width: 58px; min-width: 58px; max-width: 58px; padding: 0 .4em; }
+.grid.has-sel .frozen:not(.sel) { left: 58px; }
+.grid .num { text-align: right; }
+.grid tbody tr:hover td { background-color: var(--background-color-hover); }
+/* Tints lie over the cell's own colour, so sticky cells stay opaque */
+.grid tr.selected td { background-image: linear-gradient(var(--color-green-bg-transparent), var(--color-green-bg-transparent)); }
+.grid td.changed { background-image: linear-gradient(var(--color-red-bg-transparent), var(--color-red-bg-transparent)); }
+.grid tr.restored td { background-image: linear-gradient(var(--color-green-bg-transparent), var(--color-green-bg-transparent)); }
+.grid tr.marked td { background-color: var(--color-red-bg); }
+.grid tr.gone td { background-color: var(--color-gray-bg); color: var(--color-text-light); font-style: italic; }
+.grid tr.group-row td { background-color: var(--color-gray-bg); font-weight: bold; }
+.grid tr.group-row td span { position: sticky; left: .5em; }
+.grid td.has-bubble { z-index: 4; }
+.grid mark { background: var(--color-yellow-bg-transparent); color: inherit; outline: 1px solid var(--color-yellow); border-radius: 2px; }
+.handle { color: var(--color-row-drag-handle); cursor: grab; margin-right: 2px; }
+/* Editable cells (styles.css .table-edit-textarea) */
+.cell-input {
+    width: 100%; min-width: 64px; box-sizing: border-box; border: 0; border-radius: calc(var(--radius-md) - 1px);
+    background: transparent; color: inherit; font: inherit; padding: var(--padding-sm); margin: calc(-1 * var(--padding-sm)); outline: none;
+}
+.cell-input:hover, .cell-input:focus { background: var(--background-color-hover); }
+.cell-input:focus { outline: 1px solid var(--color-primary); }
+.cell-input.num { text-align: right; width: 64px; }
+.thumb { display: inline-block; width: 28px; height: 28px; border-radius: var(--radius-md); vertical-align: middle; }
+/* Decoration cards in cells (styles.css td .card with a colour class) */
+.badge {
+    display: inline-block; padding: var(--padding-sm) .4em; border: 1px solid var(--color-border); border-radius: var(--radius-md);
+    font-size: .875em; margin-right: var(--padding-sm); color: var(--color-text);
+}
+.badge.green { background: var(--color-green-bg); border-color: var(--color-green); }
+.badge.red { background: var(--color-red-bg); border-color: var(--color-red); }
+.badge.orange { background: var(--color-orange-bg); border-color: var(--color-orange); }
+td.saved-flash { animation: saved 1.2s ease; }
+@keyframes saved { 0% { background-color: var(--color-green-bg); } 100% { background-color: var(--background-color); } }
+
+/* Selection bubble (styles.css .selection-action-bubble: joined symbol buttons), anchored to the
+   first selected row's end column, so it follows the row and stays inside the scroller */
+.bubble {
+    position: absolute; right: calc(100% + var(--padding-md)); top: 50%; transform: translateY(-50%); font-style: normal; text-decoration: none;
+    flex-direction: column; align-items: stretch; gap: 0; padding-bottom: var(--padding-sm);
+    border-radius: var(--radius-md); overflow: hidden; box-shadow: 0 4px 8px var(--color-shadow); white-space: nowrap;
+}
+.bubble .edit-sign { padding: .3em 0; }
+.bubble .sel-count { padding: var(--padding-sm) 0; text-align: center; font-size: .875em; font-weight: bold; }
+.bubble .stack { padding: 0 var(--padding-sm); }
+
+/* ---------- Cards, blocks (styles.css .cards-grid, .card, .content-header, .details-grid) ---------- */
+.cards-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(14em, 1fr)); gap: var(--padding-md); padding: var(--padding-md);
+    align-content: start;
+}
+.card-item {
+    display: flex; flex-direction: column; gap: var(--padding-sm); padding: var(--padding-md); text-align: left;
+    border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--background-color);
+    color: var(--color-text); font: inherit; cursor: pointer;
+}
+/* A card that navigates: an <a> box whose title is the link */
+a.card-item { font-weight: normal; }
+/* In a box, the underline becomes a stronger bottom border (no layout shift: an inset shadow adds the weight) */
+a.card-item:hover { text-decoration: none; background: var(--background-color-hover); border-bottom-color: var(--link, var(--color-primary)); box-shadow: inset 0 -1px var(--link, var(--color-primary)); }
+.card-item b { color: var(--link, var(--color-primary)); font-size: 1.1em; }
+.card-item small { color: var(--color-text-light); }
+.card-item .state { display: flex; align-items: center; gap: .25em; font-size: .875em; color: var(--color-text-light); }
+.card-item .edit-flag { align-self: flex-start; }
+.card-item .hits { color: var(--color-primary); font-weight: bold; font-size: .875em; }
+.empty { color: var(--color-text-light); font-style: italic; text-align: center; padding: var(--padding-lg); }
+.block { flex: none; }
+.block-header {
+    display: flex; align-items: center; gap: var(--padding-sm); padding: var(--padding-md); box-sizing: border-box;
+    background: var(--color-gray-bg); border: 1px solid var(--color-border); border-bottom: none;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.table-box { overflow-x: auto; }
+.details-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--padding-md); padding: var(--padding-md);
+    border: 1px solid var(--color-border);
+}
+.detail-item { display: flex; flex-direction: column; gap: var(--padding-sm); padding: var(--padding-sm); border-radius: var(--radius-md); background: var(--color-gray-bg); }
+.detail-item label { font-size: .75em; color: var(--color-text-light); }
+.notices { overflow: auto; align-content: start; }
+.notices .empty { color: var(--color-gray-bg-transparent); font-size: 1.5em; margin: auto; }
+
+/* ---------- Menus (popover; drawn as the app's modals, with stacked white buttons) ---------- */
+.menu {
+    position: fixed; inset: auto; margin: 0; padding: var(--padding-md); min-width: 220px;
+    max-width: min(340px, calc(100vw - 16px)); max-height: 70vh; overflow: auto; box-sizing: border-box;
+    display: none; flex-direction: column; gap: var(--padding-sm);
+    border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--background-color); color: var(--color-text);
+    box-shadow: 0 4px 8px var(--color-shadow); font-family: Arial, sans-serif; font-size: 12pt;
+}
+.menu:popover-open { display: flex; }
+.compact .menu { font-size: 10pt; }
+.menu h4 { margin: var(--padding-sm) 0 0; font-size: .75em; font-weight: normal; color: var(--color-text-light); }
+.menu h4:not(:first-child) { margin-top: var(--padding-md); }
+.menu .item {
+    display: flex; align-items: center; gap: .5em; width: 100%; box-sizing: border-box; padding: .375em .5em;
+    border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--background-color);
+    color: var(--color-text); font: inherit; text-align: left; cursor: pointer;
+}
+.menu .item:hover { background: var(--background-color-hover); }
+.menu .item:disabled { opacity: .4; pointer-events: none; }
+.menu .item .tick { margin-left: auto; color: var(--color-primary); }
+/* A menu row that navigates: blue text, › at the end */
+.menu a.item { color: var(--link, var(--color-primary)); font-weight: bold; }
+.menu a.item:hover { text-decoration: none; border-bottom-color: var(--link, var(--color-primary)); box-shadow: inset 0 -1px var(--link, var(--color-primary)); }
+.menu a.item[aria-current] { color: var(--link-selected, var(--color-primary-light)); border-bottom-color: var(--link-selected, var(--color-primary-light)); box-shadow: inset 0 -1px var(--link-selected, var(--color-primary-light)); }
+.menu a.item::after { content: '›'; margin-left: auto; }
+.menu .field { display: flex; flex-direction: column; gap: 2px; font-size: .75em; color: var(--color-text-light); }
+.menu .field select { max-width: none; font-size: 1.333em; }
+.menu .banner { padding: var(--padding-sm) .5em; }
+.menu .banner.edit-flag { padding: 0 .5em 0 0; }
+.menu .banner.edit-flag .txt { padding-block: var(--padding-sm); }
+
+/* ---------- Toast, dialog (styles.css .modal over the modal gradient) ---------- */
+.toast {
+    position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 20; padding: var(--padding-md);
+    border-radius: var(--radius-lg); background: var(--color-text); color: var(--background-color);
+    box-shadow: 0 4px 8px var(--color-shadow); pointer-events: none; white-space: nowrap;
+}
+.dialog-backdrop { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: var(--color-modal-bg-gradient); }
+.dialog {
+    width: min(380px, calc(100% - 32px)); padding: var(--padding-md); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--padding-md);
+    border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--background-color); color: var(--color-text);
+    box-shadow: 0 4px 8px var(--color-shadow); overflow: hidden;
+}
+.dialog-head { margin: calc(-1 * var(--padding-md)) calc(-1 * var(--padding-md)) 0; min-height: 2.25em; padding-right: var(--padding-md); }
+.dialog p { margin: 0; }
+.dialog-buttons { display: flex; }
+.dialog-buttons .btn { flex: 1 1 0; }
+
+/* Stack corners (last, so they win over each member's own radius) */
+.stack > :not(.menu) { border-radius: 0; }
+.stack > :nth-child(1 of :not(.menu)) { border-top-left-radius: var(--radius-lg); border-top-right-radius: var(--radius-lg); }
+.stack > :nth-last-child(1 of :not(.menu)) { border-bottom-left-radius: var(--radius-lg); border-bottom-right-radius: var(--radius-lg); }
+
+/* ---------- Print: the same frame, bars hidden, scroll boxes open ---------- */
+@media print {
+    html, body, .stage, .device, .page { display: block; height: auto; overflow: visible; background: #fff; box-shadow: none; padding: 0; }
+    .demo-panel, .app-bar, .critical-strip, .page-bar, .edit-bar, .bubble, .toast { display: none !important; }
+    .frame, .frame-body { overflow: visible; box-shadow: none; max-width: none; }
+    .print-header { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0; border-bottom: 2px solid #000; }
+    .grid thead th { position: static !important; }
+}
+</style>
+</head>
+<body>
+<div id="demo"></div>
+<script>
+const { createApp, reactive } = Vue;
+
+/* ---------------- Fake data ---------------- */
+let seed = 11;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const pick = (list) => list[Math.floor(rnd() * list.length)];
+const fmt = (d) => String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getFullYear()).slice(2);
+const TODAY = new Date(2026, 10, 25);
+const PEOPLE = ['Alex', 'Jordan', 'Sam', 'Riley', 'Casey', 'Morgan', 'Taylor', 'Jamie'];
+const CLIENTS = ['ACME', 'Globex', 'Initech', 'Umbrella', 'Stark', 'Wayne', 'Hooli', 'Vandelay', 'Soylent', 'Wonka', 'Cyberdyne', 'Tyrell'];
+const SHOWS = ['Expo', 'Summit', 'World Congress', 'Tech Days', 'Auto Show', 'MedTech', 'Pack Expo', 'Build Show', 'Retail Forum', 'Energy Week'];
+const CITIES = [['Las Vegas', 'LVCC'], ['Orlando', 'OCCC'], ['Chicago', 'McCormick Place'], ['Atlanta', 'GWCC'], ['San Diego', 'SDCC'], ['Boston', 'BCEC'], ['Dallas', 'Kay Bailey'], ['Denver', 'CCC']];
+
+const SCHEDULE = Array.from({ length: 48 }, (_, i) => {
+    const ship = new Date(2026, 9, 1 + i * 4 + Math.floor(rnd() * 3));
+    const ret = new Date(ship.getTime() + (5 + Math.floor(rnd() * 6)) * 864e5);
+    const [city, venue] = pick(CITIES);
+    const client = pick(CLIENTS);
+    return {
+        id: 's' + i, show: client + ' ' + pick(SHOWS), client, year: String(ship.getFullYear()), ship: fmt(ship), _ship: ship,
+        ret: fmt(ret), booth: String(100 + Math.floor(rnd() * 3900)), size: pick(['10x10', '10x20', '20x20', '20x30', '30x40', '40x50']),
+        city, venue, am: pick(PEOPLE), designer: pick(PEOPLE), assignee: pick(PEOPLE),
+        elev: rnd() > .5 ? 'X' : '', panels: rnd() > .6 ? 'X' : '', setups: rnd() > .7 ? 'X' : '',
+        notes: rnd() > .7 ? pick(['Rush graphics', 'Client supplies AV', 'Double-deck', 'Rigging permit', 'Carpet by client']) : ''
+    };
+});
+
+const DESCS = {
+    furniture: ['Bar stool, white', 'Bar stool, black', 'Counter, 1m oak', 'Counter, 2m white', 'Lounge chair, gray', 'Coffee table, glass', 'Literature rack', 'Kiosk, 24in', 'Pedestal, 18in', 'Bistro table', 'Sofa, 2-seat', 'Monitor stand', 'Shelving unit'],
+    lighting: ['Arm light, LED', 'Track head, 3000K', 'Light box 2x4', 'Spot, 15W', 'Strip, RGB 5m', 'Truss light, 50W', 'Gooseneck, black'],
+    graphics: ['Header sign, 10ft', 'Tension fabric 8x8', 'SEG frame 4x8', 'Floor decal', 'Hanging banner, 20ft', 'Counter wrap', 'Pop-up graphic']
+};
+const PREFIX = { furniture: 'F', lighting: 'L', graphics: 'G' };
+const CATEGORIES = [['furniture', 'Furniture'], ['lighting', 'Lighting'], ['graphics', 'Graphics']];
+const CAT_LABEL = Object.fromEntries(CATEGORIES);
+function makeItem(cat, i) {
+    return {
+        id: cat + i, cat, item: PREFIX[cat] + '-' + String(101 + i * 3), color: 'hsl(' + Math.floor(rnd() * 360) + ' 45% 68%)',
+        qty: String(Math.floor(rnd() * 40)), desc: pick(DESCS[cat]),
+        notes: rnd() > .6 ? pick(['Scuffed corner', 'Shelf 4B', '2 need repair', 'New 2026', 'Loan from client']) : '',
+        pending: rnd() > .75 ? '+' + (1 + Math.floor(rnd() * 6)) + ' on 12/0' + (1 + Math.floor(rnd() * 8)) : '',
+        proposed: rnd() > .8 ? 'Spring refresh: ' + (rnd() > .5 ? '+' : '−') + (1 + Math.floor(rnd() * 4)) : '',
+        hDate: 'Nov ' + (1 + Math.floor(rnd() * 24)) + ', 2026', hUser: pick(PEOPLE).toLowerCase(),
+        hNote: pick(['Recount', 'Show return', 'Repair done', 'Moved to shelf 3', ''])
+    };
+}
+const INVENTORY = Object.fromEntries(CATEGORIES.map(([c]) => [c, Array.from({ length: c === 'furniture' ? 38 : 22 }, (_, i) => makeItem(c, i))]));
+const DELETED = Object.fromEntries(CATEGORIES.map(([c]) => [c, Array.from({ length: 3 }, (_, i) => ({
+    ...makeItem(c, 90 + i), deleted: true, hNote: 'Deleted', hDate: 'Oct ' + (3 + i * 7) + ', 2026'
+}))]));
+const INV_SEARCH = [{ key: 'item' }, { key: 'desc' }, { key: 'notes' }];
+
+const PACK = [];
+for (let c = 1; c <= 6; c++) {
+    PACK.push({ id: 'c' + c, group: true, crate: c, label: 'Crate ' + c + ' · ' + pick(['48×40×60', '36×36×48', '96×48×40']) + ' · ' + (200 + Math.floor(rnd() * 400)) + ' lb' });
+    const n = 4 + Math.floor(rnd() * 4);
+    for (let j = 0; j < n; j++) {
+        const cat = pick(['furniture', 'lighting', 'graphics']);
+        PACK.push({
+            id: 'c' + c + '-' + j, crate: c, item: PREFIX[cat] + '-' + (101 + Math.floor(rnd() * 20) * 3), qty: String(1 + Math.floor(rnd() * 6)),
+            desc: pick(DESCS[cat]), pnotes: rnd() > .7 ? pick(['Wrap in blankets', 'Top of crate', 'Fragile', 'Bag hardware']) : '',
+            weight: (5 + Math.floor(rnd() * 80)) + ' lb', dims: pick(['24×24×30', '12×48×4', '36×18×40', '8×8×60']),
+            status: rnd() > .85 ? 'Short' : 'Packed', alert: rnd() > .88 ? 'Description changed' : ''
+        });
+    }
+}
+
+/* ---------------- Helpers ---------------- */
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const activeTerm = (s) => { s = (s || '').trim(); return s.length >= 2 ? s : ''; };
+function highlight(value, term) {
+    const s = esc(value);
+    if (!term) return s;
+    const pattern = esc(term).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return s.replace(new RegExp(pattern, 'gi'), (m) => '<mark>' + m + '</mark>');
+}
+function matches(row, columns, term) {
+    if (!term) return true;
+    const t = term.toLowerCase();
+    return columns.some((c) => !c.slot && String(row[c.key] ?? '').toLowerCase().includes(t));
+}
+const plural = (n, word, many = word + 's') => n + ' ' + (n === 1 ? word : many);
+// The app's severities, most urgent first (data_management/utils/severity.js), and their one colour each
+// (application/utils/severity.js). 'edit' is a draft: it takes the edit look, not a severity colour.
+const SEVERITY_ORDER = ['critical', 'warning', 'attention', 'edit', 'review', 'note', 'info', 'neutral', 'success'];
+const SEVERITY_COLOR = { critical: 'red', warning: 'orange', attention: 'yellow', edit: 'edit-tone', review: 'purple', note: 'white', info: 'blue', neutral: 'gray', success: 'green' };
+// The app's banner symbols (bannerNotifications.js getAlertSymbol): a warning sign for red, orange and yellow, else information
+const severityIcon = (s) => (s === 'edit' ? 'edit_note' : ['critical', 'warning', 'attention'].includes(s) ? 'warning' : 'info');
+
+/* ---------------- Demo environment (the app's shared state, faked) ---------------- */
+const LOCKABLE = ['inventory/furniture', 'packlist'];   // what "Locked by Sam" locks in the demo
+const env = reactive({
+    page: 'schedule', category: 'furniture', carrySearch: '', width: 'none', dark: matchMedia('(prefers-color-scheme: dark)').matches,
+    pageAlerts: true, appAlert: 'none', lockedBy: '',
+    notes: { schedule: 'Load-in for the Globex Summit moved to Tuesday 7am.', packlist: 'Crate 4 ships separately by freight.' },
+    bookmarks: [], toastMsg: '', dialog: null, dismissed: [],   // dismissed: banner texts hidden by Dismiss
+    // Why a page can't enter edit mode, or ''
+    blockedReason(key) {
+        if (this.appAlert === 'outdated') return 'Refresh to edit';
+        if (this.appAlert === 'signedout') return 'Sign in to edit';
+        return this.lockedBy && LOCKABLE.includes(key) ? 'Locked by ' + this.lockedBy : '';
+    },
+    // Navigation never asks about unsaved changes: drafts stay. A clean page leaves edit mode (it's a URL parameter).
+    go(page, opts = {}) {
+        if (!PAGES[page]) { this.toast('Not in the demo: ' + page); return; }
+        Object.values(DRAFTS).forEach((d) => { if (!draftCount(d)) d.editing = false; });
+        if (opts.category) this.category = opts.category;
+        if (opts.editKey) DRAFTS[opts.editKey].editing = true;
+        this.carrySearch = opts.search || '';
+        this.page = page;
+    },
+    toast(msg) { this.toastMsg = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => { env.toastMsg = ''; }, 2200); },
+    // editTitle: an edit prompt, drawn with the edit look's header
+    ask(message, buttons, editTitle = '') { return new Promise((res) => { this.dialog = { message, buttons, editTitle, res }; }); },
+    frameScrolled: () => {}
+});
+let toastTimer = 0;
+
+/* ---------------- Drafts: each editable page's edits outlive the page, as the app's stores do ---------------- */
+const DRAFTS = reactive({});
+function draftFor(key, name, page, opts = {}) {
+    if (!DRAFTS[key]) DRAFTS[key] = { key, name, page, opts, editing: false, originals: {}, marks: [], restored: [], added: [], undoStack: [], redoStack: [] };
+    return DRAFTS[key];
+}
+CATEGORIES.forEach(([c, label]) => draftFor('inventory/' + c, label, 'category', { category: c }));
+draftFor('packlist', 'ACME 2027 Expo', 'packlist');
+const draftCount = (d) => (d ? Object.keys(d.originals).length + d.marks.length + d.restored.length + d.added.length : 0);
+const openDraft = (d, edit) => env.go(d.page, { ...d.opts, editKey: edit ? d.key : null });
+const currentDraftKey = () => (env.page === 'category' ? 'inventory/' + env.category : env.page === 'packlist' ? 'packlist' : '');
+
+/* ---------------- Dropdown: one component for every menu ---------------- */
+let menuUid = 0;
+const DropMenu = {
+    inheritAttrs: false,
+    // up: opens above its button (menus in the edit bar, at the bottom of the frame)
+    props: { icon: String, label: String, title: String, up: Boolean, btnClass: { type: String, default: 'btn icon white' } },
+    data() { return { id: 'menu' + (++menuUid) }; },
+    methods: {
+        // Right-aligned under (or above) its button before it opens, then kept on screen once its size is known
+        beforeOpen(e) {
+            if (e.newState !== 'open') return;
+            const b = this.$refs.btn.getBoundingClientRect(), m = this.$refs.menu;
+            m.style.left = 'auto';
+            m.style.right = Math.max(8, innerWidth - b.right) + 'px';
+            m.style.top = this.up ? 'auto' : (b.bottom + 4) + 'px';
+            m.style.bottom = this.up ? (innerHeight - b.top + 4) + 'px' : 'auto';
+        },
+        afterOpen(e) {
+            if (e.newState !== 'open') return;
+            const m = this.$refs.menu, r = m.getBoundingClientRect(), b = this.$refs.btn.getBoundingClientRect();
+            if (r.left < 8) { m.style.right = 'auto'; m.style.left = '8px'; }
+            if (!this.up && r.bottom > innerHeight - 8) m.style.top = Math.max(8, b.top - r.height - 4) + 'px';
+        },
+        onMenuClick(e) { if (e.target.closest('.item:not(.keep), [data-close]')) this.$refs.menu.hidePopover(); },
+        open() { this.$refs.menu.showPopover(); }
+    },
+    template: `
+        <button ref="btn" type="button" :class="btnClass" :popovertarget="id" :title="title" :aria-label="title" v-bind="$attrs">
+            <span v-if="icon" class="material-symbols-outlined">{{ icon }}</span><span v-if="label">{{ label }}</span>
+        </button>
+        <div ref="menu" :id="id" popover class="menu" @beforetoggle="beforeOpen" @toggle="afterOpen" @click="onMenuClick"><slot></slot></div>`
+};
+
+// One banner for every list (page header content, alert menus, dashboard notices), drawn as the app's:
+// a card in the severity's colour, then the action and Dismiss joined in a bar of the same colour. An
+// action that navigates (go) is a link. Drafts and critical alerts can't be dismissed: they are states.
+const BannerCard = {
+    props: { a: Object },
+    computed: {
+        edit() { return this.a.severity === 'edit'; },
+        color() { return this.edit ? '' : SEVERITY_COLOR[this.a.severity]; },
+        icon() { return this.a.icon || severityIcon(this.a.severity); },
+        run() { return this.a.action && !this.a.action.go; },
+        dismissible() { return this.a.dismissible !== false && !this.edit && this.a.severity !== 'critical'; }
+    },
+    methods: { dismiss() { env.dismissed.push(this.a.text); } },
+    template: `
+        <div class="banner" :class="[color, { 'edit-flag': edit }]">
+            <span class="material-symbols-outlined" :class="{ 'edit-sign': edit }">{{ icon }}</span>
+            <span class="txt">{{ a.text }}</span>
+            <a v-if="a.action && a.action.go" href="#" class="cell-link" data-close @click.prevent="a.action.fn()">{{ a.action.label }}</a>
+            <span v-if="run || dismissible" class="button-bar">
+                <button v-if="run" class="btn small" :class="color" data-close @click="a.action.fn()">{{ a.action.label }}</button>
+                <button v-if="dismissible" class="btn small" :class="color" title="Dismiss" @click="dismiss"><span class="material-symbols-outlined">close</span></button>
+            </span>
+        </div>`
+};
+
+const AlertMenu = {
+    components: { DropMenu, BannerCard },
+    props: { alerts: Array, onTop: Function },
+    data() { return { SEVERITY_COLOR }; },
+    computed: { worst() { return SEVERITY_ORDER.find((s) => this.alerts.some((a) => a.severity === s)) || 'info'; } },
+    methods: { severityIcon },
+    template: `
+        <DropMenu :icon="severityIcon(worst)" :label="String(alerts.length)"
+                  :btn-class="'btn alert-btn ' + SEVERITY_COLOR[worst]" title="Alerts">
+            <div class="stack">
+                <BannerCard v-for="(a, i) in alerts" :key="i" :a="a" />
+            </div>
+            <button v-if="onTop" class="item" @click="onTop"><span class="material-symbols-outlined">vertical_align_top</span>Show them at the top</button>
+        </DropMenu>`
+};
+
+const ViewSwitch = {
+    props: { modelValue: String, views: Array, inMenu: Boolean },
+    emits: ['update:modelValue'],
+    template: `
+        <div v-if="!inMenu" class="button-bar" role="group" aria-label="View">
+            <button v-for="v in views" :key="v.id" class="btn icon white" :class="{ on: v.id === modelValue }" :title="v.name"
+                    @click="$emit('update:modelValue', v.id)"><span class="material-symbols-outlined">{{ v.icon }}</span></button>
+        </div>
+        <template v-else>
+            <button v-for="v in views" :key="v.id" class="item" @click="$emit('update:modelValue', v.id)">
+                <span class="material-symbols-outlined">{{ v.icon }}</span>{{ v.name }}
+                <span v-if="v.id === modelValue" class="material-symbols-outlined tick">check</span>
+            </button>
+        </template>`
+};
+
+/* ---------------- Table: native sticky headings, frozen and end columns ---------------- */
+const GridTable = {
+    props: {
+        columns: Array, rows: Array, term: String, editable: Boolean, selectable: Boolean,
+        selected: { type: Array, default: () => [] }, bubbleId: String, changed: { type: Object, default: () => ({}) },
+        rowClass: Function, sticky: { type: Boolean, default: true }, compact: Boolean
+    },
+    emits: ['cell-input', 'cell-commit', 'toggle-select'],
+    data() { return { focusValue: null }; },
+    computed: { colCount() { return this.columns.length + (this.selectable ? 1 : 0); } },
+    methods: {
+        hl(v) { return highlight(v, this.term); },
+        isChanged(r, c) { return (r.id + ':' + c.key) in this.changed; }
+    },
+    template: `
+        <table class="grid" :class="{ 'no-sticky': !sticky, 'has-sel': selectable, compact }">
+            <thead><tr>
+                <th v-if="selectable" class="frozen sel"></th>
+                <th v-for="c in columns" :key="c.key" :class="{ frozen: c.frozen, end: c.end, num: c.num }">{{ c.label }}</th>
+            </tr></thead>
+            <tbody>
+                <template v-for="r in rows" :key="r.id">
+                    <tr v-if="r.group" class="group-row"><td :colspan="colCount"><span>{{ r.label }}</span></td></tr>
+                    <tr v-else :class="[rowClass ? rowClass(r) : '', { selected: selected.includes(r.id) }]">
+                        <td v-if="selectable" class="frozen sel">
+                            <span class="material-symbols-outlined handle">drag_indicator</span>
+                            <input type="checkbox" :checked="selected.includes(r.id)" @change="$emit('toggle-select', r)" :aria-label="'Select ' + r.item">
+                        </td>
+                        <td v-for="c in columns" :key="c.key"
+                            :class="{ frozen: c.frozen, end: c.end, num: c.num, changed: isChanged(r, c), 'has-bubble': c.end && bubbleId === r.id, 'saved-flash': r._saved === c.key }">
+                            <slot v-if="c.slot" name="cell" :row="r" :col="c"></slot>
+                            <input v-else-if="editable && c.editable && !r.deleted" class="cell-input" :class="{ num: c.num }" :value="r[c.key]"
+                                   @focus="focusValue = r[c.key]"
+                                   @input="$emit('cell-input', r, c.key, $event.target.value)"
+                                   @change="$emit('cell-commit', r, c.key, focusValue, $event.target.value); focusValue = $event.target.value"
+                                   @keydown.enter="$event.target.blur()">
+                            <span v-else v-html="hl(r[c.key])"></span>
+                            <!-- Selection bubble: vertical, as the app's, in the edit look: the ✎ block, the count, one joined stack -->
+                            <div v-if="c.end && bubbleId === r.id" class="bubble edit-flag" :title="selected.length + ' selected'" @click.stop>
+                                <span class="edit-sign"><span class="material-symbols-outlined">edit_note</span></span>
+                                <span class="sel-count">{{ selected.length }}</span>
+                                <span class="stack"><slot name="bubble" :row="r"></slot></span>
+                            </div>
+                        </td>
+                    </tr>
+                </template>
+            </tbody>
+        </table>`
+};
+
+/* ---------------- Frame: page bar + body (header content, view) + edit bar ---------------- */
+const FrameShell = {
+    components: { DropMenu, AlertMenu, BannerCard },
+    props: {
+        crumbs: Array, links: { type: Array, default: () => [] }, tools: { type: Array, default: () => [] },
+        banners: { type: Array, default: () => [] }, pageKey: String, card: Boolean, wide: Boolean, multi: Boolean,
+        hasSearch: { type: Boolean, default: true }, search: String, matchCount: Number, edit: Object,
+        // View controls not at their default: [{ label, reset, slot: 'filters' | 'viewswitch' | 'menuview' }]
+        applied: { type: Array, default: () => [] },
+        theme: { type: String, default: '' }   // the view's theme colour (purple, gray, blue), as the app's views declare it
+    },
+    emits: ['update:search', 'expand'],
+    data() { return { width: 1200, pastHeader: false, moreLeft: false, moreRight: false, env }; },
+    computed: {
+        // The frame's own container size tier (the app's useContainerSize thresholds); a dashboard card is always narrow, like a phone
+        tier() { return this.card ? 'narrow' : this.width >= 1000 ? 'wide' : this.width >= 600 ? 'medium' : 'narrow'; },
+        current() { return this.crumbs[this.crumbs.length - 1]; },
+        parent() { return this.crumbs.length > 1 ? this.crumbs[this.crumbs.length - 2] : null; },
+        linksInline() { return this.tier !== 'narrow'; },
+        filtersInline() { return this.tier === 'wide'; },
+        switchInline() { return this.tier !== 'narrow'; },
+        labels() { return this.tier !== 'narrow'; },
+        note() { return env.notes[this.pageKey] || ''; },
+        // The page's banners that haven't been dismissed
+        shown() { return this.banners.filter((b) => !env.dismissed.includes(b.text)); },
+        hasHeaderContent() { return !!(this.note || this.shown.length); },
+        // Page banners show in the page bar once they have scrolled out of view
+        showAlertButton() { return this.shown.length > 0 && this.pastHeader; },
+        // A view control that is in ☰ (not inline) and not at its default shows as a card in the page bar
+        appliedShown() {
+            const inMenu = { filters: !this.filtersInline, viewswitch: !this.switchInline, menuview: true };
+            return this.applied.filter((a) => inMenu[a.slot]);
+        },
+        blocked() { return this.edit && !this.edit.active ? this.edit.blocked : ''; },
+        editBar() { return this.edit && this.edit.active && !this.card; },
+        titleText() { return this.crumbs.map((c) => c.label).join(' / '); },
+        allTools() {
+            const t = [...this.tools];
+            if (this.edit && (this.edit.blocked || '').startsWith('Locked')) t.push({ label: 'Remove lock: ' + env.lockedBy, icon: 'lock_open', fn: this.removeLock });
+            t.push({ label: 'Refresh', icon: 'refresh', fn: () => env.toast('Reloaded (demo)') });
+            t.push({ label: 'Print', icon: 'print', fn: () => window.print() });
+            t.push({ label: 'Bookmark', icon: 'bookmark', fn: () => { env.bookmarks.push({ label: this.titleText, page: env.page }); env.toast('Bookmarked: see the app alerts'); } });
+            t.push({ label: 'Share link', icon: 'share', fn: () => env.toast('Link copied (demo)') });
+            if (!this.card) t.push({ label: 'Add to dashboard', icon: 'dashboard', fn: () => env.toast('Added to the dashboard (demo)') });
+            t.push({ label: 'Page note…', icon: 'sticky_note_2', fn: this.editNote });
+            t.push({ label: 'Preferences', icon: 'tune', fn: () => env.toast('Preferences (demo)') });
+            return t;
+        }
+    },
+    mounted() {
+        this.ro = new ResizeObserver(([entry]) => { this.width = entry.contentRect.width; this.measure(); });
+        this.ro.observe(this.$el);
+    },
+    updated() { this.measure(); },
+    unmounted() { this.ro.disconnect(); },
+    methods: {
+        viewInMenu() {
+            return (!this.filtersInline && !!this.$slots.filters) || (!this.switchInline && !!this.$slots.viewswitch) || !!this.$slots.menuview;
+        },
+        goCrumb(c) { if (c.fn) c.fn(); else env.go(c.page); },
+        // One scroll check per frame: the alert button, and the sideways cue
+        measure() {
+            const b = this.$refs.body, hc = this.$refs.hc;
+            if (!b) return;
+            this.pastHeader = !!hc && b.scrollTop >= hc.offsetTop + hc.offsetHeight;
+            this.moreLeft = b.scrollLeft > 0;
+            this.moreRight = b.scrollLeft < b.scrollWidth - b.clientWidth - 1;
+        },
+        onScroll() { this.measure(); if (!this.card) env.frameScrolled(this.$refs.body.scrollTop); },
+        toTop() { this.$refs.body.scrollTo({ top: 0, behavior: 'smooth' }); },
+        editNote() {
+            const v = prompt('Page note (shown to everyone on this page)', this.note);
+            if (v !== null) env.notes[this.pageKey] = v.trim();
+        },
+        async removeLock() {
+            const who = env.lockedBy;
+            const ok = await env.ask('Remove ' + who + "'s lock? They may have unsaved changes.", [{ label: 'Cancel', value: false, cls: 'white' }, { label: 'Remove lock', value: true, cls: 'red' }]);
+            if (ok) { env.lockedBy = ''; env.toast('Lock removed'); }
+        }
+    },
+    template: `
+        <section class="frame" :class="[theme ? 't-' + theme : '', 'tier-' + tier, { 'dashboard-card': card, wide }]">
+            <!-- Two groups: the title (navigation) and the tools. When both don't fit, the tools take a
+                 second line and the title keeps its first, whole; it never ends in an ellipsis. -->
+            <div class="page-bar">
+                <div class="bar-title">
+                <nav class="title" aria-label="Breadcrumb">
+                    <template v-if="tier === 'wide'">
+                        <template v-for="(c, i) in crumbs" :key="i">
+                            <template v-if="i < crumbs.length - 1">
+                                <a class="crumb" href="#" @click.prevent="goCrumb(c)">{{ c.label }}</a><span class="sep">/</span>
+                            </template>
+                            <span v-else class="current">{{ c.label }}</span>
+                        </template>
+                    </template>
+                    <template v-else>
+                        <a v-if="parent && !card" class="btn icon white" href="#" @click.prevent="goCrumb(parent)" :title="'Back to ' + parent.label">
+                            <span class="material-symbols-outlined">arrow_back</span>
+                        </a>
+                        <span class="current">{{ current.label }}</span>
+                    </template>
+                </nav>
+                <Transition name="grow"><span v-if="card && edit && edit.count" class="grow">
+                    <a class="edit-flag inline" href="#" title="Open the page to finish editing" @click.prevent="edit.setMode(true)">
+                        <span class="edit-sign"><span class="material-symbols-outlined">edit_note</span></span>{{ edit.count }} unsaved
+                    </a>
+                </span></Transition>
+                <span v-if="linksInline && links.length" class="links">
+                    <a v-for="l in links" :key="l.label" href="#" @click.prevent="env.go(l.page)">{{ l.label }}</a>
+                </span>
+                </div>
+                <div class="bar-tools">
+                <!-- Applied cards: what's on in ☰, named; the card opens ☰, its × puts the control back to its default -->
+                <Transition name="grow"><span v-if="appliedShown.length" class="grow"><span class="button-bar applied">
+                    <template v-for="a in appliedShown" :key="a.label">
+                        <button class="btn white small" :title="a.label + ' (in the page menu)'" @click="$refs.pageMenu.open()">{{ a.label }}</button>
+                        <button class="btn white small" :title="'Reset: ' + a.label" @click="a.reset()"><span class="material-symbols-outlined">close</span></button>
+                    </template>
+                </span></span></Transition>
+                <span v-if="hasSearch || (filtersInline && $slots.filters)" class="button-bar view-bar">
+                    <label v-if="hasSearch" class="search" :class="{ active: search }">
+                        <span class="material-symbols-outlined">search</span>
+                        <input :value="search" @input="$emit('update:search', $event.target.value)" placeholder="Search" aria-label="Search">
+                        <span v-if="search" class="count">{{ matchCount }}</span>
+                        <button v-if="search" class="clear" @click="$emit('update:search', '')" title="Clear search">×</button>
+                    </label>
+                    <slot v-if="filtersInline" name="filters" :in-menu="false"></slot>
+                </span>
+                <slot v-if="switchInline" name="viewswitch" :in-menu="false"></slot>
+                <Transition name="grow"><span v-if="showAlertButton" class="grow"><AlertMenu :alerts="shown" :on-top="toTop" /></span></Transition>
+                <!-- What blocks editing sits just before the page actions -->
+                <span v-if="blocked" class="chip" :title="blocked"><span class="material-symbols-outlined">lock</span>{{ labels ? blocked : '' }}</span>
+                <!-- Page actions, one bar at the far right: the Edit toggle (pressed while editing, in the edit red) and ☰ -->
+                <span class="button-bar page-actions">
+                <button v-if="edit" class="btn white edit-toggle" :class="{ 'edit-on': edit.active, icon: !labels }" :aria-pressed="edit.active" :disabled="!!blocked"
+                        :title="blocked || (edit.active ? 'Leave edit mode' : card ? 'Edit (opens the page)' : 'Edit')" @click="edit.setMode(!edit.active)">
+                    <span class="material-symbols-outlined">edit</span><span v-if="labels">Edit</span>
+                </button>
+                <DropMenu ref="pageMenu" icon="menu" title="Page menu">
+                    <template v-if="!linksInline && links.length">
+                        <h4>Navigate</h4>
+                        <div class="stack"><a v-for="l in links" :key="l.label" class="item" href="#" @click.prevent="env.go(l.page)">{{ l.label }}</a></div>
+                    </template>
+                    <template v-if="viewInMenu()">
+                        <h4>View</h4>
+                        <div class="stack">
+                            <slot v-if="!filtersInline" name="filters" :in-menu="true"></slot>
+                            <slot v-if="!switchInline" name="viewswitch" :in-menu="true"></slot>
+                            <slot name="menuview"></slot>
+                        </div>
+                    </template>
+                    <h4>Tools</h4>
+                    <div class="stack"><button v-for="t in allTools" :key="t.label" class="item" @click="t.fn"><span class="material-symbols-outlined">{{ t.icon }}</span>{{ t.label }}</button></div>
+                </DropMenu>
+                </span>
+                <a v-if="card" class="btn icon white" href="#" @click.prevent="$emit('expand')" title="Open the page"><span class="material-symbols-outlined">expand_content</span></a>
+                </div>
+            </div>
+
+            <!-- Body: the page's one scroller (and, with one view, the table's sideways box). The header content scrolls away with it. -->
+            <div ref="body" class="frame-body" :class="{ multi, 'more-left': moreLeft, 'more-right': moreRight }" @scroll.passive="onScroll">
+                <div v-if="hasHeaderContent" ref="hc" class="header-content stack">
+                    <div v-if="note" class="note"><span class="material-symbols-outlined">sticky_note_2</span>{{ note }}</div>
+                    <BannerCard v-for="(b, i) in shown" :key="i" :a="b" />
+                </div>
+                <div class="print-header"><b>Top Shelf Exhibits · {{ titleText }}</b><span>Printed {{ new Date().toLocaleDateString() }}</span></div>
+                <slot></slot>
+            </div>
+
+            <!-- Edit bar: edit mode only, at the bottom, in the edit look; built like the page bar:
+                 state on the left, the frequent actions inline (Undo, Redo, Save), the rest in its own ☰ -->
+            <div v-if="editBar" class="edit-bar edit-flag">
+                <span class="edit-sign" title="Editing"><span class="material-symbols-outlined">edit_note</span></span>
+                <span class="edit-title">
+                    <b v-if="labels">Editing</b>
+                    <span class="count">{{ edit.count ? plural(edit.count, 'change') : 'No changes' }}</span>
+                </span>
+                <span class="spacer"></span>
+                <span class="button-bar">
+                    <button class="btn icon white" :disabled="!edit.canUndo" @click="edit.undo()" title="Undo"><span class="material-symbols-outlined">undo</span></button>
+                    <button class="btn icon white" :disabled="!edit.canRedo" @click="edit.redo()" title="Redo"><span class="material-symbols-outlined">redo</span></button>
+                </span>
+                <button class="btn green" :disabled="!edit.count || env.appAlert === 'outdated' || env.appAlert === 'signedout'" @click="edit.save()">
+                    {{ env.appAlert === 'outdated' ? 'Refresh to save' : env.appAlert === 'signedout' ? 'Sign in to save' : 'Save' }}
+                </button>
+                <DropMenu icon="build" title="Edit tools" up>
+                    <h4>Edit</h4>
+                    <div class="stack">
+                        <button v-if="edit.add" class="item" @click="edit.add()"><span class="material-symbols-outlined">add</span>New Item</button>
+                        <button v-for="t in edit.tools" :key="t.label" class="item" @click="t.fn"><span class="material-symbols-outlined">{{ t.icon }}</span>{{ t.label }}</button>
+                        <button class="item" :disabled="!edit.count" @click="edit.discard()"><span class="material-symbols-outlined">close</span>Discard changes</button>
+                    </div>
+                </DropMenu>
+            </div>
+        </section>`
+};
+FrameShell.methods.plural = plural;
+
+/* ---------------- Editing: a page's draft, undo and redo (stand-in for the app's stores) ---------------- */
+// A page using it defines editKey, editName, editPage, editOpts, save() and optionally newItem()
+const Editable = {
+    computed: {
+        draft() { return draftFor(this.editKey, this.editName, this.editPage, this.editOpts); },
+        changeCount() { return draftCount(this.draft); },
+        // A page with a draft stays in edit mode until the draft is saved or discarded
+        editing() { return this.draft.editing || this.changeCount > 0; },
+        edit() {
+            const d = this.draft;
+            return {
+                active: this.editing, count: this.changeCount, canUndo: d.undoStack.length > 0, canRedo: d.redoStack.length > 0,
+                blocked: env.blockedReason(this.editKey), setMode: this.setMode, save: this.saveDraft, discard: this.discardEdits,
+                undo: this.undo, redo: this.redo, add: this.newItem, tools: this.editTools || []
+            };
+        }
+    },
+    methods: {
+        setValue(row, key, value) {
+            const o = this.draft.originals, k = row.id + ':' + key;
+            if (!(k in o)) o[k] = { row, key, value: row[key] };
+            row[key] = value;
+            if (String(o[k].value) === String(value)) delete o[k];
+        },
+        cellInput(row, key, value) { this.setValue(row, key, value); },
+        cellCommit(row, key, from, to) {
+            if (from === to) return;
+            this.draft.undoStack.push({ t: 'cell', row, key, from, to });
+            this.draft.redoStack = [];
+        },
+        doOp(op) { this.applyOp(op, false); this.draft.undoStack.push(op); this.draft.redoStack = []; },
+        applyOp(op, inverse) {
+            const d = this.draft;
+            if (op.t === 'cell') this.setValue(op.row, op.key, inverse ? op.from : op.to);
+            else if (op.t === 'toggle') { const list = d[op.list], i = list.indexOf(op.id); i >= 0 ? list.splice(i, 1) : list.push(op.id); }
+            else if (op.t === 'add') {
+                if (inverse) { op.into.splice(op.into.indexOf(op.row), 1); d.added.splice(d.added.indexOf(op.row.id), 1); }
+                else { op.into.splice(op.at, 0, op.row); d.added.push(op.row.id); }
+            } else if (op.t === 'multi') (inverse ? [...op.ops].reverse() : op.ops).forEach((o) => this.applyOp(o, inverse));
+        },
+        undo() { const op = this.draft.undoStack.pop(); if (op) { this.applyOp(op, true); this.draft.redoStack.push(op); } },
+        redo() { const op = this.draft.redoStack.pop(); if (op) { this.applyOp(op, false); this.draft.undoStack.push(op); } },
+        clearEdits() { Object.assign(this.draft, { originals: {}, marks: [], restored: [], added: [], undoStack: [], redoStack: [] }); },
+        discardEdits() {
+            while (this.draft.undoStack.length) this.undo();
+            Object.values(this.draft.originals).forEach((o) => { o.row[o.key] = o.value; });
+            this.clearEdits();
+        },
+        saveDraft() { this.save(); this.clearEdits(); env.toast('Saved ' + this.editName + ' (demo)'); },
+        // Edit is free to enter; leaving it with a draft asks to save or discard (the only unsaved-changes prompt)
+        async setMode(on) {
+            if (on) { if (!env.blockedReason(this.editKey)) this.draft.editing = true; return; }
+            if (this.changeCount) {
+                const v = await env.ask('Save your ' + plural(this.changeCount, 'unsaved change') + ' to ' + this.editName + '?',
+                    [{ label: 'Keep editing', value: null, cls: 'white' }, { label: 'Discard', value: 'discard', cls: 'red' }, { label: 'Save', value: 'save', cls: 'green' }],
+                    'Unsaved changes');
+                if (!v) return;
+                if (v === 'save') this.saveDraft(); else this.discardEdits();
+            }
+            this.draft.editing = false;
+            this.selected = [];
+        }
+    }
+};
+
+/* ---------------- Pages ---------------- */
+const pageAlerts = (list) => (env.pageAlerts ? list : []);
+
+const SchedulePage = {
+    components: { FrameShell, GridTable, ViewSwitch },
+    data() { return { env, search: '', filter: 'upcoming', view: 'table' }; },
+    computed: {
+        columns() {
+            return [
+                { key: 'show', label: 'Show', frozen: true }, { key: 'client', label: 'Client' }, { key: 'year', label: 'Year' },
+                { key: 'ship', label: 'Ship' }, { key: 'ret', label: 'Return' }, { key: 'booth', label: 'Booth#' }, { key: 'size', label: 'Size' },
+                { key: 'city', label: 'City' }, { key: 'venue', label: 'Venue' }, { key: 'am', label: 'Account Manager' },
+                { key: 'designer', label: 'Designer' }, { key: 'elev', label: 'Elev' }, { key: 'panels', label: 'Panels' },
+                { key: 'setups', label: 'Setups' }, { key: 'notes', label: 'Notes' }, { key: '_pl', label: '', end: true, slot: true }
+            ];
+        },
+        inFilter() {
+            if (this.filter === 'all') return SCHEDULE;
+            const until = this.filter === '90' ? new Date(TODAY.getTime() + 90 * 864e5) : null;
+            return SCHEDULE.filter((r) => r._ship >= TODAY && (!until || r._ship <= until));
+        },
+        term() { return activeTerm(this.search); },
+        rows() { return this.inFilter.filter((r) => matches(r, this.columns, this.term)); },
+        banners() {
+            return pageAlerts([
+                { severity: 'warning', text: '3 upcoming shows have no pack list.', action: { label: 'Review', fn: () => env.toast('Demo: lists the shows') } },
+                { severity: 'attention', text: 'Index check: 2 item numbers differ from the inventory index.', action: { label: 'Resolve', fn: () => env.toast('Demo: opens the index modal') } }
+            ]);
+        },
+        tools() { return [{ label: 'Manage Transshipments', icon: 'local_shipping', fn: () => env.toast('Demo: opens transshipments') }]; },
+        applied() {
+            const label = { '90': 'Next 90 days', all: 'All shows' }[this.filter];
+            return label ? [{ label, slot: 'filters', reset: () => { this.filter = 'upcoming'; } }] : [];
+        }
+    },
+    template: `
+        <FrameShell wide :crumbs="[{ label: 'Schedule', page: 'schedule' }]" :links="[{ label: 'Design Queue', page: 'designqueue' }]"
+                    :tools="tools" :banners="banners" page-key="schedule"
+                    v-model:search="search" :match-count="rows.length" :applied="applied">
+            <template #filters="{ inMenu }">
+                <label v-if="inMenu" class="field">Shows
+                    <select v-model="filter"><option value="upcoming">Upcoming shows</option><option value="90">Next 90 days</option><option value="all">All shows</option></select>
+                </label>
+                <select v-else v-model="filter" class="select" aria-label="Shows">
+                    <option value="upcoming">Upcoming shows</option><option value="90">Next 90 days</option><option value="all">All shows</option>
+                </select>
+            </template>
+            <template #viewswitch="{ inMenu }">
+                <ViewSwitch v-model="view" :in-menu="inMenu" :views="[{ id: 'table', name: 'Table', icon: 'table' }, { id: 'cards', name: 'Cards', icon: 'grid_view' }]" />
+            </template>
+            <GridTable v-if="view === 'table'" :columns="columns" :rows="rows" :term="term">
+                <template #cell="{ row }"><a class="cell-link" href="#" @click.prevent="env.go('packlist')">Pack list</a></template>
+            </GridTable>
+            <div v-else class="cards-grid">
+                <a v-for="r in rows" :key="r.id" class="card-item" href="#" @click.prevent="env.go('packlist')">
+                    <b>{{ r.show }}</b><span>{{ r.city }} · Booth {{ r.booth }}</span><small>Ships {{ r.ship }} · {{ r.size }}</small>
+                </a>
+            </div>
+        </FrameShell>`
+};
+
+const DesignQueuePage = {
+    components: { FrameShell, GridTable },
+    data() { return { env, search: '', rows: SCHEDULE.filter((r) => r._ship >= TODAY).slice(0, 30) }; },
+    computed: {
+        columns() {
+            return [
+                { key: 'show', label: 'Show', frozen: true }, { key: 'client', label: 'Client' }, { key: 'ship', label: 'Ship' },
+                { key: 'size', label: 'Size' }, { key: 'assignee', label: 'Assignee' },
+                { key: 'elev', label: 'Elev', slot: true }, { key: 'panels', label: 'Panels', slot: true }, { key: 'setups', label: 'Setups', slot: true },
+                { key: 'notes', label: 'Note' }
+            ];
+        },
+        term() { return activeTerm(this.search); },
+        visible() { return this.rows.filter((r) => matches(r, this.columns, this.term)); },
+        readOnly() { return env.appAlert === 'outdated' || env.appAlert === 'signedout'; }
+    },
+    methods: {
+        // Instant edits: each change is written at once, so the page has no edit mode
+        toggle(row, key) {
+            row[key] = row[key] === 'X' ? '' : 'X';
+            row._saved = key;
+            setTimeout(() => { if (row._saved === key) row._saved = ''; }, 1200);
+        }
+    },
+    template: `
+        <FrameShell wide theme="gray" :crumbs="[{ label: 'Schedule', page: 'schedule' }, { label: 'Design Queue' }]" page-key="designqueue"
+                    v-model:search="search" :match-count="visible.length">
+            <GridTable :columns="columns" :rows="visible" :term="term" :row-class="(r) => (r.setups === 'X' ? 'gone' : '')">
+                <template #cell="{ row, col }">
+                    <input type="checkbox" :checked="row[col.key] === 'X'" :disabled="readOnly" @change="toggle(row, col.key)" :aria-label="col.label">
+                </template>
+            </GridTable>
+        </FrameShell>`
+};
+
+// Inventory: categories are navigation. The cards page; its search finds items in every category.
+const InventoryPage = {
+    components: { FrameShell },
+    data() { return { env, search: '' }; },
+    computed: {
+        term() { return activeTerm(this.search); },
+        cards() {
+            return CATEGORIES.map(([c, label]) => {
+                const key = 'inventory/' + c;
+                return {
+                    c, label, count: INVENTORY[c].length, unsaved: draftCount(DRAFTS[key]),
+                    locked: env.lockedBy && LOCKABLE.includes(key) ? 'Locked by ' + env.lockedBy : '',
+                    hits: this.term ? INVENTORY[c].filter((r) => matches(r, INV_SEARCH, this.term)).length : 0
+                };
+            }).filter((card) => !this.term || card.hits);
+        },
+        matchCount() { return this.cards.reduce((n, card) => n + card.hits, 0); }
+    },
+    template: `
+        <FrameShell theme="purple" :crumbs="[{ label: 'Inventory' }]" :links="[{ label: 'Proposals', page: 'proposals' }]" page-key="inventory"
+                    v-model:search="search" :match-count="matchCount">
+            <div class="cards-grid">
+                <a v-for="card in cards" :key="card.c" class="card-item" href="#" @click.prevent="env.go('category', { category: card.c, search: term })">
+                    <b>{{ card.label }}</b>
+                    <small>{{ card.count }} items</small>
+                    <span v-if="term" class="hits">{{ plural(card.hits, 'match', 'matches') }}</span>
+                    <span v-if="card.unsaved" class="edit-flag inline"><span class="edit-sign"><span class="material-symbols-outlined">edit_note</span></span>{{ plural(card.unsaved, 'unsaved change') }}</span>
+                    <span v-if="card.locked" class="state"><span class="material-symbols-outlined">lock</span>{{ card.locked }}</span>
+                </a>
+            </div>
+            <p v-if="!cards.length" class="empty">No items match “{{ search }}”.</p>
+        </FrameShell>`
+};
+InventoryPage.methods = { plural };
+
+const CategoryPage = {
+    mixins: [Editable],
+    components: { FrameShell, GridTable, DropMenu },
+    data() { return { env, search: env.carrySearch, show: { pending: false, proposals: false, history: false }, cats: INVENTORY, deleted: DELETED, selected: [] }; },
+    computed: {
+        category() { return env.category; },
+        label() { return CAT_LABEL[this.category]; },
+        editKey() { return 'inventory/' + this.category; },
+        editName() { return this.label; },
+        editPage() { return 'category'; },
+        editOpts() { return { category: this.category }; },
+        crumbs() { return [{ label: 'Inventory', page: 'inventory' }, { label: this.label }]; },
+        columns() {
+            const cols = [{ key: 'item', label: 'Item#', frozen: true }, { key: 'img', label: '', slot: true },
+                { key: 'qty', label: 'Qty', num: true, editable: true }, { key: 'desc', label: 'Description (visible in pack lists)', editable: true },
+                { key: 'notes', label: 'Notes (internal only)', editable: true }];
+            if (this.show.pending) cols.push({ key: 'pending', label: 'Pending' });
+            if (this.show.proposals) cols.push({ key: 'proposed', label: 'Proposals' });
+            if (this.show.history) cols.push({ key: 'hDate', label: 'Changed' }, { key: 'hUser', label: 'By' }, { key: 'hNote', label: 'Note' });
+            cols.push({ key: '_end', label: '', end: true, slot: true });
+            return cols;
+        },
+        // History is one table: deleted items join the rows, gray, with Restore in edit mode
+        baseRows() { return this.show.history ? [...this.cats[this.category], ...this.deleted[this.category]] : this.cats[this.category]; },
+        term() { return activeTerm(this.search); },
+        rows() { return this.baseRows.filter((r) => matches(r, this.columns, this.term)); },
+        applied() {
+            const on = this.showLabel !== 'Show';
+            return on ? [{ label: this.showLabel, slot: 'filters', reset: () => { this.show = { pending: false, proposals: false, history: false }; } }] : [];
+        },
+        showLabel() {
+            const on = [['pending', 'Pending'], ['proposals', 'Proposals'], ['history', 'History']].filter(([k]) => this.show[k]).map(([, l]) => l);
+            return on.length ? 'Show: ' + on.join(', ') : 'Show';
+        },
+        banners() {
+            return pageAlerts(this.category === 'furniture'
+                ? [{ severity: 'attention', text: 'Index issue: F-131 is in this tab but not in the inventory index.', action: { label: 'Resolve', fn: () => env.toast('Demo: opens the index modal') } }]
+                : []);
+        }
+    },
+    methods: {
+        rowClass(r) { return r.deleted ? (this.draft.restored.includes(r.id) ? 'restored' : 'gone') : ''; },
+        newItem() { this.doOp({ t: 'add', into: this.cats[this.category], at: 0, row: { id: 'new' + Date.now(), item: '', qty: '0', desc: '', notes: '', color: 'transparent' } }); },
+        save() {
+            const list = this.cats[this.category], gone = this.deleted[this.category];
+            this.draft.restored.forEach((id) => { const i = gone.findIndex((r) => r.id === id); if (i >= 0) { const [r] = gone.splice(i, 1); r.deleted = false; r.hNote = 'Restored'; list.push(r); } });
+        }
+    },
+    template: `
+        <FrameShell theme="purple" :crumbs="crumbs" :links="[{ label: 'Proposals', page: 'proposals' }]" :banners="banners" page-key="category"
+                    v-model:search="search" :match-count="rows.length" :edit="edit" :applied="applied">
+            <template #filters="{ inMenu }">
+                <template v-if="inMenu">
+                    <label class="item keep"><input type="checkbox" v-model="show.pending">Pending changes</label>
+                    <label class="item keep"><input type="checkbox" v-model="show.proposals">Proposals</label>
+                    <label class="item keep"><input type="checkbox" v-model="show.history">History and deleted items</label>
+                </template>
+                <DropMenu v-else :label="showLabel + ' ▾'" btn-class="btn white" title="Show">
+                    <div class="stack">
+                        <label class="item keep"><input type="checkbox" v-model="show.pending">Pending changes</label>
+                        <label class="item keep"><input type="checkbox" v-model="show.proposals">Proposals</label>
+                        <label class="item keep"><input type="checkbox" v-model="show.history">History and deleted items</label>
+                    </div>
+                </DropMenu>
+            </template>
+            <GridTable :columns="columns" :rows="rows" :term="term" :editable="editing"
+                       :changed="draft.originals" :row-class="rowClass" @cell-input="cellInput" @cell-commit="cellCommit">
+                <template #cell="{ row, col }">
+                    <span v-if="col.key === 'img'" class="thumb" :style="{ background: row.color }"></span>
+                    <template v-else-if="row.deleted">
+                        <button v-if="editing" class="btn small green" @click="doOp({ t: 'toggle', list: 'restored', id: row.id })">
+                            <span class="material-symbols-outlined">restore_from_trash</span>{{ draft.restored.includes(row.id) ? 'Undo restore' : 'Restore' }}
+                        </button>
+                    </template>
+                    <a v-else class="btn icon white" href="#" title="Item timeline" @click.prevent="env.toast('Not in the demo: item timeline')">
+                        <span class="material-symbols-outlined">calendar_month</span>
+                    </a>
+                </template>
+            </GridTable>
+        </FrameShell>`
+};
+
+const PACK_COLUMNS = [
+    { key: 'item', label: 'Item#', frozen: true }, { key: 'qty', label: 'Qty', num: true, editable: true }, { key: 'desc', label: 'Description' },
+    { key: 'pnotes', label: 'Packing notes', editable: true }, { key: 'weight', label: 'Weight' }, { key: 'dims', label: 'Dims' },
+    { key: 'status', label: 'Status', end: true, slot: true }
+];
+const packBanners = () => pageAlerts([
+    { severity: 'warning', text: 'Not attached to a show: no schedule row matches "ACME 2027 Expo".', action: { label: 'Link', fn: () => env.toast('Demo: links the show') } },
+    { severity: 'review', text: '2 item descriptions changed in the inventory since packing.', action: { label: 'Review', fn: () => env.toast('Demo: shows the items') } }
+]);
+
+const PacklistPage = {
+    mixins: [Editable],
+    components: { FrameShell, GridTable, DropMenu },
+    data() { return { env, PACK_COLUMNS, search: '', groupsHidden: false, selected: [], rows: PACK }; },
+    computed: {
+        editKey: () => 'packlist', editName: () => 'ACME 2027 Expo', editPage: () => 'packlist', editOpts: () => ({}),
+        term() { return activeTerm(this.search); },
+        visible() {
+            const keep = new Set(this.rows.filter((r) => !r.group && matches(r, PACK_COLUMNS, this.term)).map((r) => r.crate));
+            return this.rows.filter((r) => (r.group ? keep.has(r.crate) : !this.groupsHidden && matches(r, PACK_COLUMNS, this.term)));
+        },
+        matchCount() { return this.visible.filter((r) => !r.group).length; },
+        bubbleId() { const first = this.visible.find((r) => this.selected.includes(r.id)); return first ? first.id : null; },
+        banners() { return packBanners(); },
+        applied() { return this.groupsHidden ? [{ label: 'Groups hidden', slot: 'menuview', reset: () => { this.groupsHidden = false; } }] : []; },
+        tools() {
+            return [
+                { label: 'Duplicate this pack list', icon: 'content_copy', fn: () => env.toast('Demo: duplicates the pack list') },
+                { label: 'Create show pack list', icon: 'add', fn: () => env.toast('Demo: creates a pack list') },
+                { label: 'Create custom pack list', icon: 'add', fn: () => env.toast('Demo: creates a pack list') }
+            ];
+        },
+        // Tools that only make sense while editing go in the edit bar's ☰
+        editTools() { return [{ label: 'Clear all alerts', icon: 'notifications_off', fn: () => env.toast('Demo: clears the row alerts') }]; }
+    },
+    methods: {
+        rowClass(r) { return this.draft.marks.includes(r.id) ? 'marked' : ''; },
+        toggleSelect(r) { const i = this.selected.indexOf(r.id); i >= 0 ? this.selected.splice(i, 1) : this.selected.push(r.id); },
+        markSelected() { this.doOp({ t: 'multi', ops: this.selected.map((id) => ({ t: 'toggle', list: 'marks', id })) }); this.selected = []; },
+        newItem() {
+            this.doOp({ t: 'add', into: this.rows, at: this.rows.length, row: { id: 'new' + Date.now(), crate: 6, item: '', qty: '1', desc: 'New item', pnotes: '', weight: '', dims: '', status: 'Packed' } });
+        },
+        save() { this.draft.marks.forEach((id) => { const i = this.rows.findIndex((r) => r.id === id); if (i >= 0) this.rows.splice(i, 1); }); }
+    },
+    template: `
+        <FrameShell theme="gray" :crumbs="[{ label: 'Packlists', page: 'packlist' }, { label: 'ACME 2027 Expo' }]" :links="[{ label: 'Details', page: 'details' }]"
+                    :tools="tools" :banners="banners" page-key="packlist" v-model:search="search" :match-count="matchCount"
+                    :edit="edit" :applied="applied">
+            <template #menuview>
+                <button class="item" @click="groupsHidden = !groupsHidden">
+                    <span class="material-symbols-outlined">{{ groupsHidden ? 'expand_content' : 'grid_view' }}</span>{{ groupsHidden ? 'Show all groups' : 'Hide all groups' }}
+                </button>
+            </template>
+            <GridTable :columns="PACK_COLUMNS" :rows="visible" :term="term" :editable="editing" :selectable="editing" :selected="selected"
+                       :bubble-id="bubbleId" :changed="draft.originals" :row-class="rowClass"
+                       @cell-input="cellInput" @cell-commit="cellCommit" @toggle-select="toggleSelect">
+                <template #cell="{ row }">
+                    <span class="badge" :class="row.status === 'Short' ? 'red' : 'green'">{{ row.status }}</span>
+                    <span v-if="row.alert" class="badge orange" :title="row.alert">⚠</span>
+                </template>
+                <template #bubble>
+                    <button class="btn icon red" title="Delete the selected rows" @click="markSelected"><span class="material-symbols-outlined">delete</span></button>
+                    <button class="btn icon white" title="Group the selected rows" @click="env.toast('Demo: groups the rows')"><span class="material-symbols-outlined">cell_merge</span></button>
+                    <DropMenu icon="build" title="Row tools">
+                        <h4>Selected rows</h4>
+                        <div class="stack">
+                            <button class="item" @click="env.toast('Demo: adds a row')"><span class="material-symbols-outlined">add</span>Add a row above</button>
+                            <button class="item" @click="env.toast('Demo: hides the alerts')"><span class="material-symbols-outlined">notifications_off</span>Hide alerts</button>
+                            <button class="item" @click="env.toast('Demo: highlights the rows')"><span class="material-symbols-outlined">edit_note</span>Highlight rows</button>
+                        </div>
+                    </DropMenu>
+                    <button class="btn icon white" title="Clear the selection" @click="selected = []"><span class="material-symbols-outlined">close</span></button>
+                </template>
+            </GridTable>
+        </FrameShell>`
+};
+
+const SUMMARY_COLUMNS = [{ key: 'item', label: 'Item#', frozen: true }, { key: 'desc', label: 'Description' }, { key: 'packed', label: 'Packed', num: true },
+    { key: 'available', label: 'Available', num: true }, { key: 'short', label: 'Shortage', num: true }, { key: 'crates', label: 'Crates' }, { key: 'weight', label: 'Weight' }];
+const SUMMARY = Object.values(PACK.filter((r) => !r.group).reduce((acc, r) => {
+    const s = acc[r.item] || (acc[r.item] = { id: 'sum' + r.item, item: r.item, desc: r.desc, packed: 0, available: 5 + Math.floor(rnd() * 20), short: 0, crates: new Set(), weight: 0 });
+    s.packed += Number(r.qty); s.crates.add(r.crate); s.weight += parseInt(r.weight, 10);
+    return acc;
+}, {})).map((s) => ({ ...s, short: Math.max(0, s.packed - s.available) || '', crates: [...s.crates].join(', '), weight: s.weight + ' lb' }));
+
+const DetailsPage = {
+    components: { FrameShell, GridTable },
+    data() { return { env, search: '', SUMMARY_COLUMNS }; },
+    computed: {
+        term() { return activeTerm(this.search); },
+        summary() { return SUMMARY.filter((r) => matches(r, SUMMARY_COLUMNS, this.term)); },
+        shortages() { return SUMMARY.filter((r) => r.short); }
+    },
+    template: `
+        <FrameShell multi :has-search="false" :crumbs="[{ label: 'Packlists', page: 'packlist' }, { label: 'ACME 2027 Expo', page: 'packlist' }, { label: 'Details' }]"
+                    page-key="details">
+            <section class="block">
+                <div class="block-header"><b>Show</b></div>
+                <div class="details-grid">
+                    <div class="detail-item"><label>Client</label><span>ACME</span></div><div class="detail-item"><label>Show</label><span>ACME 2027 Expo</span></div><div class="detail-item"><label>Ships</label><span>01/12/27</span></div>
+                    <div class="detail-item"><label>Returns</label><span>01/24/27</span></div><div class="detail-item"><label>Venue</label><span>LVCC, Las Vegas</span></div><div class="detail-item"><label>Booth</label><span>2417 · 30x40</span></div>
+                </div>
+            </section>
+            <section class="block">
+                <div class="block-header">
+                    <b>Items summary</b><span class="spacer"></span>
+                    <label class="search" :class="{ active: search }"><span class="material-symbols-outlined">search</span>
+                        <input v-model="search" placeholder="Search" aria-label="Search the items summary"><span v-if="search" class="count">{{ summary.length }}</span></label>
+                </div>
+                <div class="table-box"><GridTable :columns="SUMMARY_COLUMNS" :rows="summary" :term="term" :sticky="false" /></div>
+            </section>
+            <section class="block">
+                <div class="block-header"><b>Shortages</b></div>
+                <div class="table-box"><GridTable :columns="SUMMARY_COLUMNS" :rows="shortages" :sticky="false" /></div>
+            </section>
+        </FrameShell>`
+};
+
+// Dashboard: each card is a phone-sized frame with working search and tools; editing opens the page
+const DashboardPage = {
+    components: { FrameShell, GridTable, BannerCard },
+    data() {
+        return {
+            env, INVENTORY, PACK, s: { shows: '', furniture: '', pack: '' },
+            showCols: [{ key: 'show', label: 'Show', frozen: true }, { key: 'ship', label: 'Ship' }, { key: 'city', label: 'City' }, { key: 'booth', label: 'Booth#' }, { key: 'size', label: 'Size' }],
+            invCols: [{ key: 'item', label: 'Item#', frozen: true }, { key: 'qty', label: 'Qty', num: true }, { key: 'desc', label: 'Description' }, { key: 'notes', label: 'Notes' }],
+            packCols: PACK_COLUMNS.map((c) => ({ ...c, editable: false }))
+        };
+    },
+    computed: {
+        shows() { const t = activeTerm(this.s.shows); return SCHEDULE.filter((r) => r._ship >= TODAY && matches(r, this.showCols, t)); },
+        furniture() { const t = activeTerm(this.s.furniture); return INVENTORY.furniture.filter((r) => matches(r, this.invCols, t)); },
+        pack() { const t = activeTerm(this.s.pack); return PACK.filter((r) => r.group || matches(r, this.packCols, t)); },
+        furnitureEdit() { return this.cardEdit(draftFor('inventory/furniture', 'Furniture', 'category', { category: 'furniture' })); },
+        packEdit() { return this.cardEdit(draftFor('packlist', 'ACME 2027 Expo', 'packlist')); },
+        packBanners() { return packBanners(); },
+        notices() { return appAlertList().filter((a) => !a.strip); }
+    },
+    methods: {
+        activeTerm,
+        // A card shows its page's draft but never edits: Edit (or the unsaved chip) opens the page
+        cardEdit(d) {
+            const count = draftCount(d);
+            return { active: count > 0, count, blocked: env.blockedReason(d.key), setMode: (on) => { if (on || count) openDraft(d, true); } };
+        }
+    },
+    template: `
+        <FrameShell card :crumbs="[{ label: 'Upcoming shows' }]" page-key="schedule" v-model:search="s.shows" :match-count="shows.length" @expand="env.go('schedule')">
+            <GridTable compact :columns="showCols" :rows="shows" :term="activeTerm(s.shows)" />
+        </FrameShell>
+        <FrameShell card theme="purple" :crumbs="[{ label: 'Furniture' }]" page-key="category" :edit="furnitureEdit"
+                    v-model:search="s.furniture" :match-count="furniture.length" @expand="env.go('category', { category: 'furniture' })">
+            <GridTable compact :columns="invCols" :rows="furniture" :term="activeTerm(s.furniture)" />
+        </FrameShell>
+        <FrameShell card theme="gray" :crumbs="[{ label: 'ACME 2027 Expo' }]" page-key="packlist" :banners="packBanners" :edit="packEdit"
+                    v-model:search="s.pack" :match-count="pack.filter((r) => !r.group).length" @expand="env.go('packlist')">
+            <GridTable compact :columns="packCols" :rows="pack" :term="activeTerm(s.pack)">
+                <template #cell="{ row }"><span class="badge" :class="row.status === 'Short' ? 'red' : 'green'">{{ row.status }}</span></template>
+            </GridTable>
+        </FrameShell>
+        <section class="notices stack" aria-label="Notices">
+            <BannerCard v-for="(a, i) in notices" :key="i" :a="a" />
+            <p v-if="!notices.length" class="empty">No notices</p>
+        </section>`
+};
+
+const PAGES = { dashboard: DashboardPage, schedule: SchedulePage, designqueue: DesignQueuePage, inventory: InventoryPage, category: CategoryPage, packlist: PacklistPage, details: DetailsPage };
+const SECTION_OF = { dashboard: 'dashboard', schedule: 'schedule', designqueue: 'schedule', inventory: 'inventory', category: 'inventory', packlist: 'packlist', details: 'packlist' };
+const SECTIONS = [['dashboard', 'Dashboard'], ['inventory', 'Inventory'], ['packlist', 'Packlists'], ['schedule', 'Schedule'], ['reports', 'Reports']];
+
+function appAlertList() {
+    const a = [];
+    if (env.appAlert === 'slow') a.push({ severity: 'info', text: 'Slow connection. Changes are still saving.' });
+    if (env.appAlert === 'signedout') a.push({ severity: 'critical', strip: true, text: "You're signed out. Your unsaved changes are kept.", action: { label: 'Sign in', fn: () => { env.appAlert = 'none'; } } });
+    if (env.appAlert === 'outdated') a.push({ severity: 'critical', strip: true, text: 'A newer version is available. Editing is off until you refresh.', action: { label: 'Refresh now', fn: () => { env.appAlert = 'none'; } } });
+    // Drafts left on other pages
+    Object.values(DRAFTS).filter((d) => draftCount(d) && d.key !== currentDraftKey())
+        .forEach((d) => a.push({ severity: 'edit', text: d.name + ': ' + plural(draftCount(d), 'unsaved change'), action: { label: 'Open', go: true, fn: () => openDraft(d, true) } }));
+    if (env.pageAlerts) a.push({ severity: 'critical', text: 'Shortages: 3 items are short for upcoming shows.', action: { label: 'View', go: true, fn: () => env.toast('Not in the demo: Item Shortages') } });
+    env.bookmarks.forEach((b) => a.push({ severity: 'info', icon: 'bookmark', text: 'Page bookmarked: ' + b.label, action: { label: 'Return', go: true, fn: () => env.go(b.page) } }));
+    return a.filter((x) => !env.dismissed.includes(x.text));
+}
+
+const HINTS = {
+    dashboard: 'Cards are phone-sized frames: search, ⚠ and ☰ work here. <b>Edit</b> on a card opens the page full size in edit mode. Leave a change unsaved on Furniture or the pack list and its card shows <b>N unsaved</b>.',
+    schedule: 'A wide page. Scroll the table: the note and banners scroll away and <b>⚠</b> appears in the page bar; the headings and the Show column stick; a column casts a shadow on the side with more to scroll. <b>Pack list ›</b> in each row is a link (it goes somewhere), not a button. At <b>Tablet</b> width the show filter moves into ☰; set it to "Next 90 days" there and a card names it in the page bar (× resets it). On <b>Tablet</b> and <b>Phone</b> the app bar scrolls away as you scroll down and comes back as you scroll up.',
+    designqueue: 'A wide page with instant edits: ticking a box saves it at once (it flashes green), so there is no edit mode. Completed rows are gray.',
+    inventory: 'Categories are pages: a card opens one. Search finds items in every category: the cards narrow to those with matches, and opening one keeps the search. A card shows a draft (<b>N unsaved changes</b>) or a lock.',
+    category: 'A purple page: its links, chosen switch and buttons take the inventory theme; the app bar stays blue. Press <b>Edit</b>: it turns red, and the edit bar appears at the bottom in the edit look (Undo, Redo and Save inline; New Item and Discard under its wrench). The page bar stays as it was. Change a Qty, then leave by the breadcrumb or the app bar: the draft stays, in the edit look in the app alerts and on the Furniture card. Back here the page is still in edit mode, and pressing <b>Edit</b> again asks to save or discard. Also try <b>Show ▾ → History</b> and <b>Locked by Sam</b>.',
+    packlist: 'The same edit mode: <b>Edit</b> adds the edit bar (Clear all alerts is under its wrench) and row selection. The <b>selection bubble</b> is an edit toolbar too: Delete and Group inline, the rest under its wrench, and it follows its row. A draft survives navigation; pressing <b>Edit</b> again asks to save or discard. With <b>Locked by Sam</b>, Edit is disabled with the reason beside it and the page ☰ offers Remove lock.',
+    details: 'A page with several blocks: the page bar has no search, and each table has its own header in the flow. Its headings don’t stick; its frozen column still does.'
+};
+
+/* ---------------- App: the demo shell + app bar ---------------- */
+const App = {
+    components: { DropMenu, AlertMenu },
+    data() { return { env, deviceWidth: 1200, appHidden: false, lastTurn: 0, SECTIONS }; },
+    computed: {
+        page() { return PAGES[env.page]; },
+        deviceTier() { return this.deviceWidth >= 1000 ? 'wide' : this.deviceWidth >= 600 ? 'medium' : 'narrow'; },
+        section() { return SECTION_OF[env.page]; },
+        sectionLabel() { return SECTIONS.find(([k]) => k === this.section)[1]; },
+        appAlerts() { return appAlertList(); },
+        critical() { return this.appAlerts.find((a) => a.strip); },
+        hint() { return HINTS[env.page]; }
+    },
+    watch: {
+        'env.page'() { this.appHidden = false; this.lastTurn = 0; },
+        // theme.css themes the whole document from <html data-theme>, as the app does
+        'env.dark': { immediate: true, handler(dark) { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; } }
+    },
+    mounted() {
+        this.ro = new ResizeObserver(([e]) => { this.deviceWidth = Math.round(e.contentRect.width); });
+        this.ro.observe(this.$refs.device);
+        // A page frame's scroll moves the app bar on compact devices
+        env.frameScrolled = (st) => this.hideOnScroll(st, this.deviceTier !== 'wide');
+    },
+    methods: {
+        // scrollHider's steps: hide after a scroll down, show after a scroll up or at the top
+        hideOnScroll(st, enabled) {
+            if (!enabled) { this.appHidden = false; return; }
+            if (st > this.lastTurn + 12) { this.appHidden = true; this.lastTurn = st; }
+            else if (st < this.lastTurn - 64 || st <= 0) { this.appHidden = false; this.lastTurn = st; }
+            else if (this.appHidden ? st > this.lastTurn : st < this.lastTurn) this.lastTurn = st;
+        },
+        // The dashboard's own scroll moves it at any width
+        onPageScroll(e) { if (env.page === 'dashboard') this.hideOnScroll(e.target.scrollTop, true); },
+        answer(v) { const d = env.dialog; env.dialog = null; d.res(v); }
+    },
+    template: `
+        <div class="demo-panel">
+            <b>Frame &amp; controls demo</b>
+            <div class="group"><span>Page</span>
+                <button v-for="[k, l, o] in [['dashboard','Dashboard'],['schedule','Schedule'],['designqueue','Design queue'],['inventory','Inventory'],['category','Furniture',{ category: 'furniture' }],['packlist','Pack list'],['details','Pack list details']]"
+                        :key="l" :class="{ on: env.page === k && (!o || env.category === o.category) }" @click="env.go(k, o)">{{ l }}</button>
+            </div>
+            <div class="group"><span>Width</span>
+                <button v-for="[w, l] in [['none','Full'],['820px','Tablet'],['390px','Phone']]" :key="w" :class="{ on: env.width === w }" @click="env.width = w">{{ l }}</button>
+                <span>{{ deviceWidth }}px</span>
+            </div>
+            <div class="group"><span>Page alerts</span><button :class="{ on: env.pageAlerts }" @click="env.pageAlerts = !env.pageAlerts; env.dismissed = []">{{ env.pageAlerts ? 'On' : 'Off' }}</button></div>
+            <div class="group"><span>App</span>
+                <select v-model="env.appAlert" aria-label="App state">
+                    <option value="none">All well</option><option value="slow">Slow connection</option><option value="signedout">Signed out</option><option value="outdated">New version</option>
+                </select>
+            </div>
+            <div class="group"><span>Lock</span><button :class="{ on: env.lockedBy }" @click="env.lockedBy = env.lockedBy ? '' : 'Sam'">{{ env.lockedBy ? 'Sam locks Furniture and the pack list' : 'Free' }}</button></div>
+            <div class="group"><span>Theme</span><button :class="{ on: env.dark }" @click="env.dark = !env.dark">{{ env.dark ? 'Dark' : 'Light' }}</button></div>
+            <div class="hint" v-html="hint"></div>
+        </div>
+        <div class="stage">
+            <div class="device" :class="{ compact: deviceTier !== 'wide' }" ref="device" :style="{ maxWidth: env.width }">
+                <header class="app-bar" :class="{ hidden: appHidden }">
+                    <img class="logo" :src="env.dark ? 'assets/logoW.png' : 'assets/logo.png'" alt="Top Shelf Exhibits" @click="env.go('dashboard')">
+                    <template v-if="deviceTier === 'wide'">
+                        <a v-for="[k, l] in SECTIONS" :key="k" href="#" class="nav-link" :aria-current="section === k ? 'page' : null"
+                           @click.prevent="env.go(k)">{{ l }}</a>
+                    </template>
+                    <span v-else class="section">{{ sectionLabel }}</span>
+                    <span class="spacer"></span>
+                    <Transition name="grow"><span v-if="appAlerts.length" class="grow"><AlertMenu :alerts="appAlerts" /></span></Transition>
+                    <span class="button-bar">
+                        <button v-if="deviceTier === 'wide'" class="btn" @click="env.appAlert = 'signedout'">Logout (Alex)</button>
+                        <DropMenu :icon="deviceTier === 'wide' ? 'more_vert' : 'menu'" :btn-class="deviceTier === 'wide' ? 'btn icon' : 'btn icon white'" title="App menu">
+                            <template v-if="deviceTier !== 'wide'">
+                                <h4>Sections</h4>
+                                <div class="stack"><a v-for="[k, l] in SECTIONS" :key="k" class="item" href="#" :aria-current="section === k ? 'page' : null" @click.prevent="env.go(k)">{{ l }}</a></div>
+                            </template>
+                            <h4>App</h4>
+                            <div class="stack">
+                                <button class="item keep" @click="env.dark = !env.dark"><span class="material-symbols-outlined">dark_mode</span>Dark mode
+                                    <span v-if="env.dark" class="material-symbols-outlined tick">check</span></button>
+                                <button class="item" @click="env.toast('Demo: switches the analysis level')"><span class="material-symbols-outlined">tune</span>Analysis: full</button>
+                                <button class="item" @click="env.go('dashboard'); env.toast('Demo: arrange mode')"><span class="material-symbols-outlined">dashboard</span>Arrange dashboard</button>
+                                <button v-if="deviceTier !== 'wide'" class="item" @click="env.appAlert = 'signedout'"><span class="material-symbols-outlined">logout</span>Logout (Alex)</button>
+                            </div>
+                        </DropMenu>
+                    </span>
+                </header>
+                <div v-if="critical" class="critical-strip" role="alert">
+                    <span class="material-symbols-outlined">error</span><span class="spacer">{{ critical.text }}</span><button class="btn small white" @click="critical.action.fn">{{ critical.action.label }}</button>
+                </div>
+                <main class="page" :class="{ dashboard: env.page === 'dashboard' }" @scroll.passive="onPageScroll">
+                    <component :is="page" :key="env.page + '/' + env.category" />
+                </main>
+                <div v-if="env.toastMsg" class="toast">{{ env.toastMsg }}</div>
+                <div v-if="env.dialog" class="dialog-backdrop" @click.self="answer(null)">
+                    <div class="dialog" role="dialog" aria-modal="true">
+                        <div v-if="env.dialog.editTitle" class="dialog-head edit-flag">
+                            <span class="edit-sign"><span class="material-symbols-outlined">edit_note</span></span><b>{{ env.dialog.editTitle }}</b>
+                        </div>
+                        <p>{{ env.dialog.message }}</p>
+                        <div class="dialog-buttons button-bar"><button v-for="b in env.dialog.buttons" :key="b.label" class="btn" :class="b.cls" @click="answer(b.value)">{{ b.label }}</button></div>
+                    </div>
+                </div>
+            </div>
+        </div>`
+};
+
+createApp(App).mount('#demo');
+</script>
+</body>
+</html>
