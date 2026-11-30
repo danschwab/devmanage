@@ -694,6 +694,23 @@ div#app-content > .sign-in-card {
     flex-grow: 0;
 }
 
+/* A page's theme is its primary and secondary colour: its own links (breadcrumb, related links, menu
+   rows) take them. The app bar is outside every frame, so primary navigation stays blue; gray means
+   no colour, and blue is the default. */
+.container {
+    --link: var(--color-primary);
+    --link-selected: var(--color-primary-light);
+}
+.container.theme-purple {
+    --link: var(--color-purple);
+    --link-selected: var(--color-purple-bg-hover);
+}
+@media screen {
+    html[data-theme="dark"] .container.theme-purple {
+        --link-selected: var(--color-purple-hover);
+    }
+}
+
 /* Breadcrumb: ancestors are links; the current page is selected (the lighter blue, underlined) in
    a trail, and a plain black title when it stands alone (a card, the compact page bar) */
 .breadcrumb-nav {
@@ -712,7 +729,7 @@ div#app-content > .sign-in-card {
     overflow-wrap: anywhere;
 }
 .breadcrumb-path a.breadcrumb-segment {
-    color: var(--color-primary);
+    color: var(--link, var(--color-primary));
     text-decoration: none;
     white-space: nowrap;
 }
@@ -721,7 +738,7 @@ div#app-content > .sign-in-card {
     text-underline-offset: .25em;
 }
 .breadcrumb-path .breadcrumb-segment.active:not(:only-child) {
-    color: var(--color-primary-light);
+    color: var(--link-selected, var(--color-primary-light));
     text-decoration: underline;
     text-decoration-thickness: 2px;
     text-underline-offset: .3em;
@@ -741,7 +758,7 @@ div#app-content > .sign-in-card {
     white-space: nowrap;
 }
 .related-links a, .page-menu a.menu-link {
-    color: var(--color-primary);
+    color: var(--link, var(--color-primary));
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
@@ -1252,8 +1269,8 @@ button.view-select-menu:hover {
     background-color: var(--background-color);
 }
 .page-menu a.menu-link:hover {
-    border-bottom-color: var(--color-primary);
-    box-shadow: inset 0 -1px var(--color-primary);
+    border-bottom-color: var(--link, var(--color-primary));
+    box-shadow: inset 0 -1px var(--link, var(--color-primary));
 }
 .page-menu .stack > button {
     display: flex;
@@ -1753,6 +1770,26 @@ tr.dragging, tr.selected, tfoot tr.draggable {
 }
 .selection-action-bubble :last-child:not(:first-child) {
     border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+
+/* The row edit bubble in the edit look: the sign on top, the count, then the buttons */
+.selection-action-bubble.edit-flag {
+    align-items: stretch;
+    gap: 0;
+    padding: 0 var(--padding-sm) var(--padding-sm);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    box-shadow: 0 4px 8px var(--color-shadow);
+}
+.selection-action-bubble.edit-flag > .edit-sign {
+    margin: 0 calc(-1 * var(--padding-sm));
+    padding: 0.3em 0;
+}
+.selection-action-bubble .selection-count {
+    padding: var(--padding-sm) 0;
+    text-align: center;
+    font-size: 0.875em;
+    font-weight: bold;
 }
 
 /* Drag follower - shows row count during drag/copy/cut operations */

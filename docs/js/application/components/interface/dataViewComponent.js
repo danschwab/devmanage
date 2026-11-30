@@ -50,7 +50,8 @@ export const DataView = {
     components: { TableComponent, CalendarComponent, CardsComponent, ChartComponent },
     inject: {
         $modal: { from: '$modal', default: null },
-        appContext: { from: 'appContext', default: null }
+        appContext: { from: 'appContext', default: null },
+        frame: { from: 'frame', default: null }
     },
     props: {
         fields: { type: Array, required: true },
@@ -154,6 +155,13 @@ export const DataView = {
         // Drop saved overlays once the loaded rows carry the written value
         rows() {
             this.instantEdits.reconcile();
+        },
+        // The view's theme is its page's colour: the frame's links take it (frame-and-controls-plan "Frame")
+        'resolved.theme': {
+            handler(theme) {
+                if (this.frame) this.frame.theme = theme || '';
+            },
+            immediate: true
         }
     },
     created() {

@@ -4239,7 +4239,11 @@ export const TableComponent = {
             </div>
             <!-- Selection Action Bubble (outside table) -->
             <transition name="fade">
-                <div v-if="shouldShowSelectionBubble" :selectedCount="selectedRowCount" class="selection-action-bubble" :style="selectionBubbleStyle">
+                <!-- The row edit bubble: vertical, in the edit look (the editing sign, the count, then its buttons as a stack) -->
+                <div v-if="shouldShowSelectionBubble" class="selection-action-bubble edit-flag" :title="selectedRowCount + ' selected'" :style="selectionBubbleStyle">
+                    <span class="edit-sign"><span class="material-symbols-outlined">edit_note</span></span>
+                    <span class="selection-count">{{ selectedRowCount }}</span>
+                    <div class="stack">
                     <template v-if="isInClipboardMode">
                         <button @click="cancelClipboard" class="button-symbol white" title="Cancel (Esc)"><span class="material-symbols-outlined">close</span></button>
                     </template>
@@ -4252,7 +4256,7 @@ export const TableComponent = {
                         <button v-if="hasSelectedGroupMasters" @click="handleToggleSelectedGroups" class="button-symbol white" :title="groupToggleTitle">
                             <span class="material-symbols-outlined">{{ groupToggleSymbol }}</span>
                         </button>
-                        <button @click="handleMoreOptions" class="button-symbol blue" title="More Row Options">☰</button>
+                        <button @click="handleMoreOptions" class="button-symbol white" title="Row tools"><span class="material-symbols-outlined">build</span></button>
                         <button v-if="newRow && hasConsecutiveSelection" @click="handleAddRowBelow" class="button-symbol white" title="Add Row Below">+</button>
                         <slot
                             name="selection-actions"
@@ -4262,6 +4266,7 @@ export const TableComponent = {
                             <!-- Default content if no slot provided -->
                         </slot>
                     </template>
+                    </div>
                 </div>
             </transition>
             

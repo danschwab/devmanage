@@ -73,7 +73,7 @@ export const ContainerComponent = {
             // Shared with the page: edit ({ active, locked, setMode, ... }) draws the Edit toggle;
             // card says it's a dashboard card (which never edits); editBarTarget is where the page's
             // table teleports its edit bar (the bottom of the frame)
-            frame: Vue.reactive({ edit: null, card: this.cardStyle, editBarTarget: null })
+            frame: Vue.reactive({ edit: null, card: this.cardStyle, editBarTarget: null, theme: '' })
         };
     },
     created() {
@@ -271,7 +271,7 @@ export const ContainerComponent = {
         }
     },
     template: html `
-        <div class="container" :class="{ 'dashboard-card': cardStyle, bare }">
+        <div class="container" :class="[{ 'dashboard-card': cardStyle, bare }, frame.theme ? 'theme-' + frame.theme : '']">
             <div v-if="showHeader" class="container-header page-bar">
                 <div class="bar-title">
                     <BreadcrumbComponent

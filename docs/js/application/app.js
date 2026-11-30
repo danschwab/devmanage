@@ -8,7 +8,7 @@ import { PacklistContent, InventoryContent, ScheduleContent, ReportsContent, Not
 import { DashboardCell, DashboardArrangeLayer, observeDashboardGrid, stopObservingDashboardGrid, measureDashboardGrid, gridAreaStyle, dashboardGridStyle, DASHBOARD_CELLS, cleanPath } from './index.js';
 import { hamburgerMenuRegistry } from './index.js';
 import { undoRegistry } from './index.js';
-import { Requests, getReactiveStore, appSettings, saveDirtyStoresToUserData, getShortageAlertsStore, getShortageAlertDays, shortageBanner } from './index.js';
+import { Requests, getReactiveStore, modifiedStoreArgs, appSettings, saveDirtyStoresToUserData, getShortageAlertsStore, getShortageAlertDays, shortageBanner } from './index.js';
 import { BannerNotifications, notificationBus } from './index.js';
 import { SEVERITY } from './index.js';
 import { isLocalhost } from '../data_management/utils/helpers.js';
@@ -182,7 +182,25 @@ const App = {
 
             // Combine static banners with dynamic ones from the notification bus
             const dynamicBanners = this.notificationBus.getBanners('app') || [];
-            return [...staticBanners, ...dynamicBanners];
+            return [...staticBanners, ...this.draftBanners, ...dynamicBanners];
+        },
+        // Pages with unsaved changes (drafts) other than the one open: one alert each, in the edit
+        // look, opening the page (frame-and-controls-plan "Edit"). They go when the draft is saved
+        // or discarded.
+        draftBanners() {
+            const here = cleanPath(this.currentPath);
+            const drafts = [
+                ...modifiedStoreArgs(Requests.getInventoryTabData).map(([tab]) => `inventory/${String(tab).toLowerCase()}`),
+                ...modifiedStoreArgs(Requests.getPackList).map(([tab]) => `packlist/${tab}`)
+            ];
+            return [...new Set(drafts)].filter(path => path !== here).map(path => ({
+                key: `draft-${path}`,
+                class: 'edit-flag',
+                message: `${NavigationRegistry.getDisplayName(path)}: unsaved changes`,
+                visible: true,
+                dismissible: false,
+                action: { label: 'Open', fn: () => this.navigateToPath(path) }
+            }));
         },
         // Check if dashboard is doing initial load (triggers app loading indicator)
         isDashboardInitialLoad() {

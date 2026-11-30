@@ -2068,6 +2068,19 @@ async function removeStoreBackupFromUserData(storeKey) {
  * @param {Array} apiArgs - Arguments passed to the API function
  * @returns {Array} Array of matching store objects with { key, store, isModified }
  */
+/**
+ * The arguments of every store of an API call that has unsaved changes (a draft), e.g. the tab of
+ * each pack list being edited. Reactive: it reads the registry and each store's isModified.
+ * @param {Function} apiCall
+ * @returns {Array<Array>} One apiArgs per modified store
+ */
+export function modifiedStoreArgs(apiCall) {
+    const prefix = getMethodIdentifier(apiCall) + ':';
+    return Object.entries(reactiveStoreRegistry)
+        .filter(([key, store]) => key.startsWith(prefix) && store.isModified)
+        .map(([, store]) => store.sourceArgs || []);
+}
+
 export function findMatchingStores(apiCall, apiArgs = []) {
     if (!apiCall) return [];
     
@@ -2144,6 +2157,7 @@ export function getReactiveStore(apiCall, saveCall = null, apiArgs = [], analysi
     
     if (!reactiveStoreRegistry[key]) {
         const store = createReactiveStore(apiCall, saveCall, apiArgs, analysisConfig, priorityConfig, exemptFromEviction);
+        store.sourceArgs = apiArgs; // read by modifiedStoreArgs
         reactiveStoreRegistry[key] = store;
         const now = Date.now();
         storeMetaRegistry[key] = { createdAt: now, lastAccess: now, accessCount: 1 };

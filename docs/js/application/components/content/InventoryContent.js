@@ -1,4 +1,4 @@
-import { html, InventoryTableComponent, hamburgerMenuRegistry, NavigationRegistry, Requests, DataView, DashboardToggleComponent, ProposalUtils, getReactiveStore, findMatchingStores, createAnalysisConfig, generateStoreKey, authState, invalidateCache, todayISOString, getInventoryTabList, INVENTORY_TAB_PREFERENCES, getShortageAlertsStore, getShortageAlertDays, shortagesByItem, itemShortageCards, categoryShortageCards, itemVariantCards, itemVariantFamilies, THUMBNAIL_FIELD, ParamToggles } from '../../index.js';
+import { html, InventoryTableComponent, hamburgerMenuRegistry, NavigationRegistry, Requests, DataView, DashboardToggleComponent, ProposalUtils, getReactiveStore, findMatchingStores, createAnalysisConfig, generateStoreKey, authState, invalidateCache, todayISOString, getShortageAlertsStore, getShortageAlertDays, shortagesByItem, itemShortageCards, categoryShortageCards, itemVariantCards, itemVariantFamilies, THUMBNAIL_FIELD, ParamToggles } from '../../index.js';
 import { ShowInventoryReport } from './ShowInventoryReport.js';
 import { InventoryItemReport } from './InventoryItemReport.js';
 import { InventoryItemTimeline } from './InventoryItemTimeline.js';
@@ -35,30 +35,17 @@ const INVENTORY_FIELDS = [
 ];
 
 /**
- * Inventory page view registry (views-and-renderers-plan §4.3, §5): the all-items overview table
- * and the category cards are two views of the same item rows. Category cards are buckets of the
- * rows by `tab` (unrelated to packlist row groups) and search every non-hidden item field (R2.12).
+ * Inventory page view registry (views-and-renderers-plan §4.3, §5): the category cards, the
+ * inventory's navigation (frame-and-controls-plan "Inventory"). They are buckets of the item rows
+ * by `tab` (unrelated to packlist row groups), and their search reads every non-hidden item field
+ * (R2.12), so it finds items across categories; a card opens its category with the search.
  */
 const INVENTORY_VIEWS = {
     id: 'inventory',
-    default: 'items',
+    default: 'categories',
     theme: 'purple',
-    // Shared by both views: the page draws Category (#cell); the item thumbnail
-    sortable: ['tab', 'itemNumber', 'quantity', 'description'],
-    style: { tab: { cell: 'slot' }, thumbnail: thumbnailStyle('itemNumber', 32) },
+    style: { thumbnail: thumbnailStyle('itemNumber', 32) },
     views: [
-        {
-            id: 'items',
-            name: 'All items',
-            icon: 'table',
-            layout: 'table',
-            columns: ['tab', 'thumbnail', 'itemNumber', 'quantity'],
-            details: ['description', 'notes'],
-            style: { tab: { width: 120 } },
-            table: { sticky: { start: ['thumbnail'] } },
-            sort: [{ key: 'tab', dir: 'asc' }, { key: 'itemNumber', dir: 'asc' }],
-            action: 'button'
-        },
         {
             id: 'categories',
             name: 'Categories',
@@ -207,16 +194,9 @@ export const InventoryContent = {
             itemDecorationKeys: ['itemNumber', 'description'],
             INVENTORY_FIELDS,
             INVENTORY_VIEWS,
-            // Primary action: category cards → the category; overview rows → the item timeline (R3.8),
-            // the standard action button under a calendar header icon
+            // Primary action: a category card opens its category
             inventoryAction: {
-                to: (row) => {
-                    if (!row?.tab) return null;
-                    if (row._bucket !== undefined) return 'inventory/' + String(row.tab).toLowerCase();
-                    return row.itemNumber ? `inventory/${String(row.tab).toLowerCase()}/${row.itemNumber}` : null;
-                },
-                headerIcon: 'calendar_month',
-                title: 'View item timeline'
+                to: (row) => (row?.tab ? 'inventory/' + String(row.tab).toLowerCase() : null)
             }
         };
     },
@@ -262,35 +242,15 @@ export const InventoryContent = {
         variantFamilies() {
             return itemVariantFamilies(this.allItemRows.map(row => row.itemNumber));
         },
-        // Description-only tabs (InventoryDescriptionOnly preference), hidden from the overview table
-        descriptionOnlyTabs() {
-            return getInventoryTabList(INVENTORY_TAB_PREFERENCES.descriptionOnly);
-        },
-        overviewRows() {
-            if (!this.descriptionOnlyTabs.length) return this.allItemRows;
-            return this.allItemRows.filter(item => !this.descriptionOnlyTabs.includes(item.tab));
-        },
-        // The page owns its data: category cards bucket every item; the overview hides description-only tabs
-        inventoryRows() {
-            return this.isCategoriesView ? this.allItemRows : this.overviewRows;
-        },
-        inventoryLoading() {
-            return this.isCategoriesView ? this.isLoadingCategories : !!this.inventoryStore?.isLoading;
-        },
         inventoryAnalyzing() {
-            return this.isCategoriesView ? !!this.categoriesStore?.isAnalyzing : !!this.inventoryStore?.isAnalyzing;
+            return !!this.categoriesStore?.isAnalyzing;
         },
         inventoryProgress() {
-            const store = this.isCategoriesView ? this.categoriesStore : this.inventoryStore;
+            const store = this.categoriesStore;
             if (!store) return -1;
             if (store.isLoading) return store.loadingProgress ?? -1;
             if (store.isAnalyzing) return store.analysisProgress ?? -1;
             return -1;
-        },
-        inventoryLoadingMessage() {
-            if (this.isCategoriesView) return 'Loading...';
-            const s = this.inventoryStore;
-            return s?.isAnalyzing ? s.analysisMessage : (s?.loadingMessage || 'Loading all inventory data...');
         },
         // Get current category name from path for specific category views
         currentCategoryName() {
@@ -309,15 +269,9 @@ export const InventoryContent = {
         isLoadingCategories() {
             return this.categoriesStore?.isLoading || false;
         },
+        // The inventory page: its category cards (inventory/categories is an older address for it)
         isCategoriesView() {
-            // New path shape for category landing is inventory?{"view":"categories"}
-            if (this.cleanContainerPath === 'inventory') {
-                const params = NavigationRegistry.getNavigationParameters(this.containerPath);
-                return params.view === 'categories';
-            }
-
-            // Backward compatibility for previously saved paths
-            return this.cleanContainerPath === 'inventory/categories';
+            return this.cleanContainerPath === 'inventory' || this.cleanContainerPath === 'inventory/categories';
         },
         authIsAuthenticated() {
             return authState.isAuthenticated;
@@ -458,11 +412,6 @@ export const InventoryContent = {
         categoryAppData(key) {
             return this.categoryList.find(c => c.originalTitle === key)?.AppData;
         },
-        handleCategoryClick(row) {
-            if (!row?.tab) return;
-            const currentParams = NavigationRegistry.getParametersForContainer(this.containerPath, this.containerPath);
-            this.navigateToPath(NavigationRegistry.buildPath(`inventory/${String(row.tab).toLowerCase()}`, { searchTerm: currentParams.searchTerm }));
-        },
         initializeInventoryStore() {
             // All inventory rows (pending changes applied as of today); autoLoad
             this.inventoryStore = getReactiveStore(Requests.getAllInventoryData, null, [todayISOString()]);
@@ -576,13 +525,12 @@ export const InventoryContent = {
     },
     template: html `
         <slot>
-            <!-- Inventory overview and category cards: two views of the item rows -->
+            <!-- The inventory: category cards, each opening its category -->
             <DataView
-                v-if="cleanContainerPath === 'inventory' || cleanContainerPath === 'inventory/categories'"
+                v-if="isCategoriesView"
                 :fields="INVENTORY_FIELDS"
-                :rows="inventoryRows"
+                :rows="allItemRows"
                 :registry="INVENTORY_VIEWS"
-                :view-id="cleanContainerPath === 'inventory/categories' ? 'categories' : null"
                 :container-path="containerPath"
                 :navigate-to-path="navigateToPath"
                 :action="inventoryAction"
@@ -593,25 +541,18 @@ export const InventoryContent = {
                 :bucket-label="formatCategoryLabel"
                 :bucket-app-data="categoryAppData"
                 title="All Inventory Overview"
-                :is-loading="inventoryLoading"
+                :is-loading="isLoadingCategories"
                 :is-analyzing="inventoryAnalyzing"
                 :loading-progress="inventoryProgress"
-                :loading-message="inventoryLoadingMessage"
+                loading-message="Loading..."
                 :error="inventoryStore?.error || null"
-                :show-refresh="isCategoriesView"
+                :show-refresh="true"
                 :show-search="true"
                 :sync-search-with-url="true"
                 :show-footer="true"
-                :empty-message="isCategoriesView ? 'No categories available' : 'No inventory items found across all categories'"
+                empty-message="No categories available"
                 @refresh="handleRefresh"
             >
-                <template #cell="{ row, field }">
-                    <button
-                        v-if="field.key === 'tab'"
-                        @click.stop="handleCategoryClick(row)"
-                        class="card purple"
-                    >{{ formatCategoryLabel(row.tab) }}</button>
-                </template>
             </DataView>
 
             <!-- Proposals: cards, then one proposal -->
