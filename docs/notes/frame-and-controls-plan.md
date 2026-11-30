@@ -29,9 +29,9 @@ The rules every page follows:
 3. **Header content scrolls with the body.** The page note and page banners sit at the top of the body, as one stack. Once they have scrolled out of view, the page bar shows the ⚠ button with their count. Nothing collapses.
 4. **Nothing pops into a bar.** A control that comes and goes (the page's and the app's alert buttons, a dashboard card's "N unsaved" chip) grows in and out sideways, so its neighbours slide instead of jumping. One CSS transition, nothing measured: its wrapper's single grid column goes from `minmax(0, 0fr)` to `minmax(0, 1fr)`, the control's own width, while a negative margin the size of the bar's gap goes to 0. The `minmax(0, …)` matters: with a plain `0fr` the control's padding holds the column open, and the bar jumps by that much at both ends.
 5. **Navigation stays visible on desktop.** Related pages are links beside the title. They move into the menu only at narrow width.
-6. **Tools go in the menu.** Print, bookmark, share, add to dashboard, page note, preferences, domain tools and lock removal live in ☰.
+6. **Tools go in the menu.** Print, bookmark, share, add to dashboard, page note, preferences and domain tools live in ☰.
 7. **Edit is a mode you switch on and off in one place,** the page bar's Edit toggle, at its far right beside ☰. Its tools are a bar at the bottom of the frame, present only in edit mode, built like the page bar: state on the left, the frequent actions inline, the rest in its own tools menu (a wrench, not ☰).
-8. **State sits beside the control it blocks.** "Locked by Sam" or "Refresh to edit" shows next to the Edit toggle, which is then disabled; there is no lock banner.
+8. **State replaces the control it blocks.** While someone else holds the lock, the Edit toggle becomes 🔒 Locked, and pressing it opens a modal that says who holds the lock, with the lock controls (Remove lock, or Claim this device when it's your own on another device). "Refresh to edit" disables the toggle with its reason. There is no lock banner or lock card.
 9. **A view control hidden in a menu and not at its default shows as a card in the page bar.** A filter that's on is never invisible, and it says what it is: "Next 90 days ×", "Show: History ×", "Groups hidden ×". The card opens ☰ (where the control is); its × puts the control back to its default. Several join as one bar, and they grow in and out (rule 4). There are no notification dots anywhere: a dot only says something differs, so the spec uses cards that say what.
 10. **Width decides placement, not measuring.** The frame's container size tier (`wide`, `medium`, `narrow`, the existing thresholds) picks what is inline and what is in the menu. Nothing measures the bar's contents.
 11. **Pages are page-width.** A frame is at most `--page-width-large` (1000px) wide, centred, like today's `.container`. Only the schedule and the design queue are wide (today's `.wide-table`): their tables are the work. A narrower page's wide table scrolls sideways inside its frame.
@@ -76,7 +76,7 @@ critical strip (only while signed out or outdated)
 |---|---|---|
 | **Navigate** | Breadcrumb as the title; related pages as links after it (Proposals, Design Queue); category cards on the inventory page | Section links |
 | **View** | Search; one filter (schedule filter); `Show ▾` for the page's `ParamToggles`; the view switch | Dark mode, analysis level |
-| **Tool** | ☰: print, bookmark, share, add to dashboard, page note, preferences, domain tools, lock removal | ⋮: arrange dashboard, log out |
+| **Tool** | ☰: print, bookmark, share, add to dashboard, page note, preferences, domain tools | ⋮: arrange dashboard, log out |
 | **Edit** | Edit toggle in the page bar; edit bar at the bottom in edit mode (Undo, Redo, Save; its tools menu, 🔧, for the rest); the selection bubble | Drafts in the app alerts |
 | **Alert** | Page banners at the top of the body; the page bar's ⚠ button once they've scrolled away | App alert button; critical strip |
 
@@ -99,7 +99,7 @@ created() {
 }
 ```
 
-- The frame adds the shared tools (print, bookmark, share, dashboard, page note, preferences) and lock removal when `edit().blockedBy` is a lock.
+- The frame adds the shared tools (print, bookmark, share, dashboard, page note, preferences).
 - **View controls need no wiring.** Search (`searchTerm`), the view (`?view=`), filters and toggles are already URL state, so the page bar draws them bound to the URL, and the view reads the same parameters. The only value going up is the search match count, which the view reports to `frame`.
 - `DataView` takes `headerInFrame`. When it's set, it draws no `ContentHeaderComponent`; the frame sets it on single-view frames.
 - This replaces `HamburgerMenuRegistry`, a global registry keyed by container type, with a per-frame object. Each dashboard card gets its own.
@@ -129,8 +129,8 @@ created() {
 | Pack list Edit / View buttons | The Edit toggle |
 | Table Save, Undo, Redo | Edit bar, inline |
 | Table New Item, Discard | The edit bar's tools menu (🔧) |
-| Lock banner ("Locked for edit by") | "Locked by Sam" beside the Edit toggle; Remove lock in ☰ |
-| "Claim this device" lock banner | Stays a banner (it needs an action) |
+| Lock banner ("Locked for edit by"), lock removal in ☰ | The Edit toggle becomes 🔒 Locked; it opens the lock modal: who holds it, Remove lock |
+| "Claim this device" lock banner | Claim this device in the lock modal |
 | Page note, preferences, dashboard toggle | ☰ Tools |
 | Settings modal: dark mode, analysis level, arrange dashboard | ⋮ |
 | Settings modal: Open Page Menu | Removed |
@@ -186,7 +186,7 @@ created() {
   - an "N unsaved" chip on a dashboard card.
 
   The primary navigation carries no unsaved marker: section links stay plain navigation, and the app's notifications are the one place that lists every draft.
-- **The draft is the lock**, as today. Entering edit mode changes nothing on the server; the first change takes the lock behind it (`editWithLock`), so an idle edit mode blocks no one. The lock is held until the draft is saved or discarded, and others see "Locked by *name*" beside their Edit toggle, with Remove lock in ☰ (which warns that the holder may have unsaved changes).
+- **The draft is the lock**, as today. Entering edit mode changes nothing on the server; the first change takes the lock behind it (`editWithLock`), so an idle edit mode blocks no one. The lock is held until the draft is saved or discarded, and others see 🔒 Locked in place of their Edit toggle. It opens the lock modal: who holds the lock, Remove lock (which warns that the holder may have unsaved changes), and Claim this device when the holder is you on another device.
 - **Undo and redo** come from `undoRegistry`, which is per route, so the edit bar can call them without reaching into the table.
 - **The pack list's row edit bubble stays vertical**, as it is today (`.selection-action-bubble`, beside the first selected row), and takes the edit look turned on its side: the red ✎ block on top, the number of selected rows under it, then its buttons as one joined stack (Delete, Group, the wrench 🔧 for the row tools: add a row, hide alerts, highlight; clear), on the light red ground inside the edit look's red border. Its buttons keep their colours (Delete red, the rest white symbols). Like the edit bar's, its menu is a wrench, not ☰: ☰ is only ever the page menu. Where it sits is covered under Tables.
 - **Outdated or signed out:** the Edit toggle is disabled with "Refresh to edit" (`isAppOutdated`) or "Sign in to edit" beside it. A page that already has a draft stays in edit mode, and its Save reads "Refresh to save" or "Sign in to save"; the draft is kept.
@@ -201,14 +201,14 @@ created() {
 - The details panel sticks left at the box's width with `container-type: inline-size` on the body and `width: 100cqi`, so `tableWrapperWidth` goes. The header content uses the same rule.
 - **No other JS.** The first draft's `useTableHeadings` (copied widths, a synced headings row, an extra scrollbar) is dropped.
 - **Cards and calendar** use the same rule: the body is their scroller, and their headers stick natively.
-- **Multi-block frames:** tables scroll sideways in their own box, and their headings don't stick. Only pack list details is multi-block today; its summary table loses sticky headings. Revisit with a synced headings row only if that's missed.
+- **Multi-block frames** (pack list details) work the same way: their one table's headings stick to the body like any page's. A nested table (inside a cell) keeps its own box.
 - **Modals** hosting one view apply the same rule to the modal body.
 - **Print** opens the scroll boxes (the print stylesheet already sets `overflow: visible`).
 
 **What stays: the table styling and the pack list table, as built.** This plan changes only where a table scrolls and how its headings stick. The demo's table is a simplified stand-in, not a design.
 - **Table styling** (styles.css) stays as it is: cell borders and padding, the heading row (gray, or the view's theme colour), row and value colours and decorations, the row details panel, the editable cell states (`cell-unsaved`, `cell-failed`, the original-value hint), search highlights, drag handles, the row add buttons, marked-for-deletion rows, the selection overlay, row groups, thumbnails and the number-cell calculation.
 - **The pack list table** stays as it is: one outer crates table (`packlist-crates`) whose rows each hold a nested items table with no heading row of its own; Piece #; drag and drop and cut and paste between crates; the row add buttons; item groups (`MetaData`); the print-only Pack and Check columns. The demo flattens crates into group rows only to keep the mock-up short. In the frame, the body becomes the outer table's scroller, so the outer heading row sticks as any table's does. Its header-area buttons move to the page bar: Edit and View become the Edit toggle, and the ☷ details button becomes the related link "Details ›".
-- **The pack list's row edit bubble** keeps its vertical shape and its actions (restyled as under Edit). Today it sits to the left of the table, beside the drag handles; inside a frame's scroller that spot is clipped. Step 3 picks between keeping it there with room left for it, and moving it inside the scroller beside the first selected row (the demo puts it before the end column), checking it against the nested crate tables.
+- **The pack list's row edit bubble** keeps its vertical shape and its actions (restyled as under Edit). Today it sits to the left of the table, beside the drag handles; inside a frame's scroller that spot is clipped, so in a frame it sits just inside the table, past the drag handles, beside the first selected row.
 
 **Deleted:**
 - `useStickyHeader.js`.
@@ -245,7 +245,7 @@ created() {
 - **The page note is a white card** (its Normal colour), the first member of the page's stack, above its banners. A note saved with a colour or size (the note editor's Color and Size, stored with the note) keeps it, so existing notes don't change. It isn't an alert, so it never folds into ⚠.
 
 - **Removed:** `NotificationBubbleOverlay`; the bus's scrolled-out reports (`setScrolledOut`, `getAllScrolledOutBanners`); each banner component's scroll listener. The frame body's one scroll listener replaces them.
-- **The lock banner goes** (rule 8). "Claim this device" and the conflict banner stay, because they need an action.
+- **The lock banner goes** (rule 8), and "Claim this device" moves into the lock modal. The conflict banner stays, because it needs an action.
 - **Moving pack list row alerts onto `decorations`** (and the row-alert summary) is a separate refactor. Nothing in the header depends on it.
 
 ## Inventory
@@ -289,7 +289,7 @@ created() {
 | `HamburgerMenuRegistry`, per-domain menu components (Inventory, Packlist, PacklistTable, Schedule, Proposal) | The `frame` object + `Dropdown` |
 | `SettingsMenuComponent` modal, the mobile nav panel | ⋮ and the app bar's ☰ `Dropdown` |
 | `NotificationBubbleOverlay`, scrolled-out reports, banner scroll listeners | The page bar ⚠ button, shown from the body's scroll listener |
-| The lock banner | The state beside the Edit toggle |
+| The lock banner, the claim banner, lock removal in ☰ | 🔒 Locked in place of the Edit toggle, and its lock modal |
 | Edit in place on the first change; the pack list's Edit/View buttons and disabled View | The Edit toggle and the edit bar |
 | `showDashboardHeaders`, the header variants of `DashboardCell` | Card frames |
 | The all-items inventory table, `InventoryCategoryFilter`, the inventory view switch | Category cards |
@@ -340,11 +340,31 @@ Each step ships on its own, with the full suite, before/after screenshots, and C
 | Page note and parameters in a menu "Edit" section | ☰ Tools | They're edited without edit mode; "Edit" now means one thing |
 | Print folded into the frame | Unchanged | A scrolling body can't be a table; print just landed and is tested |
 | Pack list row alerts onto decorations, row-alert summary | Separate refactor | Independent of the header |
+| "Locked by Sam" beside the Edit toggle; Remove lock in ☰ | 🔒 Locked in place of the toggle, opening a modal with the holder and the lock controls | One control, no extra card in the page bar; the lock controls sit with the lock |
+
+## Implementation status (branch `frame-and-controls`)
+
+Built in four commits on the branch, against the full suite (530 passing) and headless screenshots. Where the build differs from the spec above, it kept existing code that already did the job:
+
+| Spec | Built | Why |
+|---|---|---|
+| The `frame` object's `use(links, tools, edit)` replaces `HamburgerMenuRegistry` | The frame provides a reactive `frame` (`edit`, `card`, `editBarTarget`, `theme`). The registry stays: its menu components render inside the page ☰ `Dropdown`, and a menu config may declare `links(path)` for related links | The registry already keys menus per page and reaches cards; moving every menu component would change code without changing what users see |
+| Page alerts from the body's own scroll listener; the bus's scrolled-out reports removed | The page ⚠ (`AlertMenu`) lists the bus's scrolled-out reports for the page; only the corner tray (`NotificationBubbleOverlay`) is removed | The banners already report themselves; the ⚠ button just reads them |
+| The edit bar drawn by the frame from `edit()` | The table draws its edit bar and `<Teleport>`s it into the frame's slot under the body; `frameEditMixin` (`utils/frameEdit.js`) gives a page `isEditing`, the toggle state, the leave prompt and the lock modal | The table already owns save, undo, redo and New Item |
+| Theme colours on frames | `DataView` sets `frame.theme` from its view's theme; the frame sets `--link` and `--link-selected` | The theme is view data already |
+
+**Not built yet:**
+- `headerInFrame`: the table's own header (`ContentHeaderComponent`) still draws search and view controls in the body, under the page bar.
+- `Show ▾` and the applied cards (rule 9); `Show ▾` History and the one-table history.
+- Category cards' item counts, "N unsaved changes" and cross-category search; a dashboard card's "N unsaved" chip.
+- The Edit toggle on proposals; "Refresh to edit" and "Sign in to edit" on the toggle (it is only disabled while the lock is checked).
+- The app bar's ☰ dropdown on phones (the mobile nav panel stays); removing `showDashboardHeaders`.
+- Styling of the critical strip (it draws as ordinary app banners above the page).
+- Chrome and Firefox print checks of the frame.
 
 ## Open questions
 
-1. Pack list details loses sticky headings on its summary table (multi-block). Acceptable, or should that page become single-view (details in the header content, the summary as the view)?
-2. The critical strip under the app bar: keep it, or show critical app alerts only through a red alert button?
-3. Switching categories now goes through the cards (two clicks). If that's missed, the breadcrumb's last segment could open a menu of the sibling categories ("Inventory / Furniture ▾"): still navigation, still in the title.
-4. A draft holds its lock until it's saved or discarded, even while its editor is on another page or offline. Should the lock expire after a while (as Fiori's draft locks do), leaving the draft to its owner but letting others edit?
-5. Gray-themed pages (pack lists, the design queue) keep blue links, since gray links read as disabled. Should they get a colour of their own, or is "gray means no colour" right?
+1. The critical strip under the app bar: keep it, or show critical app alerts only through a red alert button?
+2. Switching categories now goes through the cards (two clicks). If that's missed, the breadcrumb's last segment could open a menu of the sibling categories ("Inventory / Furniture ▾"): still navigation, still in the title.
+3. A draft holds its lock until it's saved or discarded, even while its editor is on another page or offline. Should the lock expire after a while (as Fiori's draft locks do), leaving the draft to its owner but letting others edit?
+4. Gray-themed pages (pack lists, the design queue) keep blue links, since gray links read as disabled. Should they get a colour of their own, or is "gray means no colour" right?
