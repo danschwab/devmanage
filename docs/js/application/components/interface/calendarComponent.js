@@ -1,6 +1,5 @@
 import { html, parseDate, LoadingBarComponent, NavigationRegistry, readRowMetadata } from '../../index.js';
 import { useSearch, SearchBoxComponent, scrollToSearchResult, scrollToActiveResult } from '../../utils/useSearch.js';
-import { useStickyHeader } from '../../utils/useStickyHeader.js';
 import { formatText, escapeHtml } from '../../utils/views/fieldFormat.js';
 import { matchRows } from '../../utils/views/searchMatch.js';
 import { searchTiers } from '../../utils/views/resolveView.js';
@@ -48,10 +47,6 @@ export const CalendarComponent = {
     },
     data() {
         return {
-            stickyActive: false,
-            stickyLeft: 0,
-            stickyWidth: 0,
-            stickyHeight: 0,
             hoveredKey: null
         };
     },
@@ -290,58 +285,11 @@ export const CalendarComponent = {
                 scrollToActiveResult(this, this.activeSearchIndex, this.searchMatchedChips.length);
             }
         },
-        // Trigger sticky header recalculation when parameters change on the same route
-        // (parameter-only changes don't cause component remount, unlike full route changes)
-        'appContext.currentPath'(newPath, oldPath) {
-            if (!newPath || !oldPath || newPath === oldPath) return;
-            
-            // Extract base path (without query params) for both old and new
-            const oldBasePath = oldPath.split('?')[0];
-            const newBasePath = newPath.split('?')[0];
-            
-            // Only update if it's a parameter-only change on the same base route
-            // Full route changes cause component remount, so skip those
-            if (oldBasePath === newBasePath && this._stickyHeader) {
-                this._stickyHeader.reset();
-                this.$nextTick(() => {
-                    this._stickyHeader.update();
-                });
-            }
-        }
     },
     inject: ['appContext'],
     mounted() {
         this.search.initializeFromUrl();
         this.search.setupUrlWatcher();
-        this._stickyHeader = useStickyHeader({
-            getStickyEl: () => this.$el?.querySelector('.sticky-header-wrapper'),
-            getSpacerEl: () => this.$el?.querySelector('.calendar-sticky-spacer'),
-            getContainerEl: () => [
-                this.$el,
-                this.$el?.closest('.container'),
-            ].filter(Boolean),
-            getIsActive: () => this.stickyActive,
-            onActivate: () => {
-                const stickyEl = this.$el?.querySelector('.sticky-header-wrapper');
-                const rect = this.$el?.getBoundingClientRect();
-                this.stickyHeight = stickyEl ? stickyEl.offsetHeight : 0;
-                this.stickyActive = true;
-                this.stickyLeft = rect ? rect.left : 0;
-                this.stickyWidth = rect ? rect.width : 0;
-            },
-            onDeactivate: () => {
-                this.stickyActive = false;
-            },
-        });
-        // Use requestAnimationFrame to ensure layout measurements are accurate after all DOM updates
-        this.$nextTick(() => {
-            requestAnimationFrame(() => {
-                if (this._stickyHeader) this._stickyHeader.setup();
-            });
-        });
-    },
-    beforeUnmount() {
-        this._stickyHeader?.teardown();
     },
     methods: {
         statusColor,
@@ -484,11 +432,8 @@ export const CalendarComponent = {
                 <span>Error: {{ error }}</span>
             </div>
 
-            <!-- Spacer: prevents layout jump when header becomes fixed -->
-            <div class="calendar-sticky-spacer" :style="{ height: stickyActive ? stickyHeight + 'px' : '0' }" aria-hidden="true"></div>
-
-            <!-- Sticky: filter header + day-of-week row -->
-            <div class="sticky-header-wrapper" :style="stickyActive ? { position: 'fixed', left: stickyLeft + 'px', width: stickyWidth + 'px', zIndex: '500' } : {}">
+            <!-- Sticky (native, to the top of the frame body): filter header + day-of-week row -->
+            <div class="sticky-header-wrapper stick-top">
                 <ContentHeaderComponent
                     :theme="theme"
                     :search="search"

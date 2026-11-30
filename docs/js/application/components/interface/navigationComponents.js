@@ -221,27 +221,29 @@ export const PrimaryNavComponent = {
         if (saved) document.documentElement.dataset.theme = saved;
         document.addEventListener('mouseup', this.handleClickOutside);
         
-        // Scrolling #app-content down hides the nav and scrolling up shows it (scrollHider). A page
-        // with less than two nav heights to scroll keeps it shown.
-        this._scrollHandler = () => {
-            const appContent = document.querySelector('#app-content');
-            if (!appContent) return;
+        // Scrolling the page down hides the nav and scrolling up shows it (scrollHider). The page's
+        // scroller is its frame body (a page's .container-content), or #app-content on the dashboard;
+        // scrolling inside a dashboard card doesn't move it. A page with less than two nav heights to
+        // scroll keeps it shown. Scroll events don't bubble: listen in the capture phase.
+        this._scrollHandler = (event) => {
+            const scroller = event.target;
+            if (!(scroller instanceof Element)) return;
+            if (scroller.id !== 'app-content' && !scroller.matches('.container:not(.dashboard-card) .container-content')) return;
             const navbarHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--navbar-height'));
-            if (appContent.scrollHeight - appContent.clientHeight < navbarHeight * 2) {
+            if (scroller.scrollHeight - scroller.clientHeight < navbarHeight * 2) {
                 this.scrollHider.show();
             } else {
-                this.scrollHider.update(appContent.scrollTop);
+                this.scrollHider.update(scroller.scrollTop);
             }
         };
-        
-        document.querySelector('#app-content')?.addEventListener('scroll', this._scrollHandler, { passive: true });
+        document.addEventListener('scroll', this._scrollHandler, { capture: true, passive: true });
         
         // Initialize banner state
         this.updateAnalysisBanner();
     },
     beforeUnmount() {
         document.removeEventListener('mouseup', this.handleClickOutside);
-        document.querySelector('#app-content')?.removeEventListener('scroll', this._scrollHandler);
+        document.removeEventListener('scroll', this._scrollHandler, { capture: true });
         this._scrollHandler = null;
     },
     template: html`

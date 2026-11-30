@@ -1,6 +1,5 @@
 import { html, parseDate, LoadingBarComponent, NavigationRegistry, undoRegistry, setTableRowSelectionState, modalManager, readRowMetadata, writeRowMetadata } from '../../index.js';
 import { useSearch, SearchBoxComponent, scrollToSearchResult } from '../../utils/useSearch.js';
-import { useStickyHeader } from '../../utils/useStickyHeader.js';
 import { formatValue, formatText, escapeHtml } from '../../utils/views/fieldFormat.js';
 import { colorFor, rowColorFor } from '../../utils/views/viewColor.js';
 import { searchWords as toSearchWords, matchRows, matchRow, valueContains, valueMatchesAny, makeHighlighter } from '../../utils/views/searchMatch.js';
@@ -1640,13 +1639,6 @@ export const TableComponent = {
             lastKnownMouseX: null,
             lastKnownMouseY: null,
             mouseMoveCounter: 0,
-            showStickyHeader: false, // Controls visibility of sticky header clone
-            stickyActive: false, // Controls fixed positioning of sticky wrapper
-            stickyLeft: 0,
-            stickyWidth: 0,
-            stickyScrollLeft: 0, // Tracks horizontal scroll offset of table-wrapper for sticky clone alignment
-            stickySpacerHeight: 0, // Measured height of wrapper before clone is added
-            stickyColumnWidths: [], // Store actual column widths from original table
             colWidths: [], // Measured th widths for sticky column offset computation
             tableWrapperWidth: 0, // Visible width of .table-wrapper for the details panel's width
             // Runtime toggle for hiding non-matching rows; starts from the view (table.hideRowsOnSearch)
@@ -1812,36 +1804,12 @@ export const TableComponent = {
                 this.clearDropTarget();
             }
         },
-        // Trigger sticky header recalculation when parameters change on the same route
-        // (parameter-only changes don't cause component remount, unlike full route changes)
+        // A parameter-only change on the same route keeps the component: re-read the hide-rows mode
         'appContext.currentPath'(newPath, oldPath) {
             if (!newPath || !oldPath || newPath === oldPath) return;
-            
-            const oldBasePath = oldPath.split('?')[0];
-            const newBasePath = newPath.split('?')[0];
-
-            if (oldBasePath === newBasePath) {
+            if (oldPath.split('?')[0] === newPath.split('?')[0]) {
                 this.applyHideRowsModeFromUrl(newPath);
             }
-            
-            if (!this._stickyHeader) return;
-
-            if (oldBasePath !== newBasePath) {
-                // Full route change: if component is preserved (not remounted), clear stale sticky state
-                this.stickyActive = false;
-                this.showStickyHeader = false;
-                this.stickyScrollLeft = 0;
-                this.stickyTop = 0;
-                this._stickyHeader.reset();
-                this.$nextTick(() => this._stickyHeader.update());
-                return;
-            }
-
-            // Parameter-only change on same route: recalculate
-            this._stickyHeader.reset();
-            this.$nextTick(() => {
-                this._stickyHeader.update();
-            });
         }
     },
     computed: {
@@ -2243,14 +2211,6 @@ export const TableComponent = {
         hasUnsavedEdits() {
             return this.batchEdits.hasUnsaved.value || this.externalDirtyState;
         },
-        // Counteracts the clone table's translateX so sticky-end cells stay at the right edge.
-        // position:sticky is disabled inside transformed ancestors, so this must be done manually.
-        cloneDetailsStickyTransform() {
-            const totalWidth = this.stickyColumnWidths.reduce((s, w) => s + w, 0);
-            if (!totalWidth || totalWidth <= this.stickyWidth) return '';
-            const offset = Math.min(0, this.stickyWidth - totalWidth + this.stickyScrollLeft);
-            return 'translateX(' + offset + 'px)';
-        },
         mainTableColumns() {
             // Body cells: one per slot, except that a field with colspan N covers the next N-1 slots
             // (PacklistTable's nested item header). The header keeps every slot.
@@ -2378,81 +2338,15 @@ export const TableComponent = {
             document.addEventListener('paste', this._handleExternalPaste);
         }
         
-        // Set up sticky header positioning (only for tables with showHeader enabled)
-        // Nested tables with showHeader=false don't need sticky headers
-        // Use requestAnimationFrame to ensure layout has been calculated before measuring
-        if (this.showHeader) {
-            this._stickyHeader = useStickyHeader({
-                getStickyEl: () => this._rootEl()?.querySelector('.sticky-header-wrapper'),
-                // .sticky-header-spacer sits in-flow at exactly the top of the content-header div
-                // and its position is invariant: when sticky is inactive the spacer is 0-height and
-                // the wrapper follows it; when sticky is active the spacer grows to the wrapper's
-                // former height, keeping spacer.top at the same viewport position in both states.
-                getAnchorEl: () => this._rootEl()?.querySelector('.sticky-header-spacer'),
-                getContainerEl: () => [
-                    this._rootEl()?.querySelector('.table-wrapper'),
-                    this._rootEl()?.closest('.container'),
-                ].filter(Boolean),
-                getIsActive: () => this.stickyActive,
-                canActivate: () => {
-                    // Only tables at least 360px tall get a sticky header
-                    return (this._rootEl()?.offsetHeight ?? 0) >= 360;
-                },
-                onActivate: () => {
-                    // Measure spacer height only on first activation (before thead clone is added)
-                    if (!this.stickyActive) {
-                        const wrapper = this._rootEl()?.querySelector('.sticky-header-wrapper');
-                        this.stickySpacerHeight = wrapper ? wrapper.offsetHeight : 0;
-                    }
-                    // Re-measure column widths on every tick (table may resize)
-                    const thead = this._rootEl()?.querySelector('.table-wrapper thead');
-                    if (thead) {
-                        this.stickyColumnWidths = Array.from(thead.querySelectorAll('tr:first-child th'))
-                            .map(th => th.getBoundingClientRect().width);
-                    }
-                    // Update position (left and width only; top uses CSS variable --navbar-height)
-                    const tableWrapper = this._rootEl()?.querySelector('.table-wrapper');
-                    const rect = tableWrapper ? tableWrapper.getBoundingClientRect() : this._rootEl()?.getBoundingClientRect();
-                    const navEl = document.querySelector('header nav');
-                    this.stickyTop = navEl ? Math.max(0, navEl.getBoundingClientRect().bottom) : 0;
-                    this.stickyActive = true;
-                    this.showStickyHeader = true;
-                    this.stickyLeft = rect ? rect.left : 0;
-                    this.stickyWidth = rect ? rect.width : 0;
-                    // clientWidth excludes scrollbar; rect.width does not — the details panel must fit inside.
-                    this.tableWrapperWidth = tableWrapper ? tableWrapper.clientWidth : (rect ? rect.width : 0);
-                    this.stickyScrollLeft = tableWrapper?.scrollLeft ?? 0;
-                    this.colWidths = this.stickyColumnWidths.slice();
-                    // Lazily attach horizontal scroll listener — .table-wrapper may not exist at mounted() time
-                    if (tableWrapper && !this._tableWrapperScrollEl) {
-                        this._tableWrapperScrollEl = tableWrapper;
-                        this._tableWrapperScrollFn = () => {
-                            if (this.stickyActive) {
-                                this.stickyScrollLeft = this._tableWrapperScrollEl.scrollLeft;
-                            }
-                        };
-                        this._tableWrapperScrollEl.addEventListener('scroll', this._tableWrapperScrollFn, { passive: true });
-                    }
-                },
-                onDeactivate: () => {
-                    this.stickyActive = false;
-                    this.showStickyHeader = false;
-                    this.stickyScrollLeft = 0;
-                    // Keep colWidths and tableWrapperWidth fresh on the same events that drive sticky positioning.
-                    this._measureColWidths();
-                },
-            });
-            // Use requestAnimationFrame to ensure layout measurements are accurate after all DOM updates
-            this.$nextTick(() => {
-                requestAnimationFrame(() => {
-                    if (this._stickyHeader) this._stickyHeader.setup();
-                    this._measureColWidths();
-                });
-            });
-        }
+        // Headings stick natively (position: sticky) to the page's scroller, the frame body
+        // (frame-and-controls-plan "Tables"). The column widths are measured for the offsets of
+        // several frozen columns and the details panel's width, again whenever the window resizes.
+        this._measureOnResize = () => this._measureColWidths();
+        window.addEventListener('resize', this._measureOnResize, { passive: true });
+        this.$nextTick(() => requestAnimationFrame(() => this._measureColWidths()));
 
-        // Mobile: collapse thead column buttons on scroll
-        this._theadActiveScrollEl = document.querySelector('#app-content');
+        // Mobile: collapse thead column buttons on scroll (of the frame body, or #app-content)
+        this._theadActiveScrollEl = this._rootEl()?.closest('.container-content') || document.querySelector('#app-content');
         if (this._theadActiveScrollEl) {
             this._theadActiveScrollFn = () => { this.theadActive = false; };
             this._theadActiveScrollEl.addEventListener('scroll', this._theadActiveScrollFn, { passive: true });
@@ -2473,13 +2367,8 @@ export const TableComponent = {
         // Clean up any active click state
         this.resetClickState();
         
-        // Clean up sticky header scroll/resize listeners
-        this._stickyHeader?.teardown();
+        window.removeEventListener('resize', this._measureOnResize);
 
-        // Clean up table-wrapper horizontal scroll listener
-        if (this._tableWrapperScrollEl && this._tableWrapperScrollFn) {
-            this._tableWrapperScrollEl.removeEventListener('scroll', this._tableWrapperScrollFn);
-        }
 
         // Clean up thead active scroll listener
         if (this._theadActiveScrollEl && this._theadActiveScrollFn) {
@@ -2548,22 +2437,6 @@ export const TableComponent = {
                 stickyClass: isStart ? 'col-sticky-start' : 'col-sticky-end',
                 stickyStyle: isStart ? { left: offset + 'px' } : { right: offset + 'px' },
             };
-        },
-        // position:sticky is broken inside transformed ancestors; manually pin sticky columns in the clone header.
-        getCloneStickyThStyle(column, colIdx) {
-            if (!column?.sticky) return {};
-            const absIdx = this.draggable ? colIdx + 1 : colIdx;
-            let naturalLeft = 0;
-            for (let i = 0; i < absIdx; i++) naturalLeft += this.stickyColumnWidths[i] ?? 0;
-            if (column.sticky === 'start') {
-                const dx = Math.max(0, this._stickyStartLeft(colIdx) - naturalLeft + this.stickyScrollLeft);
-                return dx ? { transform: 'translateX(' + dx + 'px)' } : {};
-            } else {
-                const colWidth = this.stickyColumnWidths[absIdx] ?? 0;
-                // Sticky-end columns are off-screen to the right at low scroll values; correction is negative (pull left).
-                const dx = Math.min(0, this.stickyWidth - this._stickyEndRight(colIdx) - naturalLeft - colWidth + this.stickyScrollLeft);
-                return dx ? { transform: 'translateX(' + dx + 'px)' } : {};
-            }
         },
 
         handleRefresh() {
@@ -4275,11 +4148,8 @@ export const TableComponent = {
                 <span>Error: {{ error }}</span>
             </div>
 
-            <!-- Spacer: holds layout space when sticky wrapper becomes fixed -->
-            <div class="sticky-header-spacer" :style="{ height: stickyActive ? stickySpacerHeight + 'px' : '0' }" aria-hidden="true"></div>
-
-            <!-- Sticky wrapper: content-header + loading bar + thead clone (all fixed together when sticky) -->
-            <div class="sticky-header-wrapper" :style="stickyActive ? { position: 'fixed', left: stickyLeft + 'px', width: stickyWidth + 'px', zIndex: '1000' } : {}">
+            <!-- The table's header bar and loading bar: they keep the frame body's width while the table scrolls sideways -->
+            <div class="sticky-header-wrapper">
 
                 <ContentHeaderComponent
                     key="content-header"
@@ -4372,46 +4242,6 @@ export const TableComponent = {
                     :percent-complete="loadingProgress"
                 />
 
-                <!-- Sticky Header Clone (thead only, mirrors column widths) -->
-                <table v-if="showStickyHeader" :class="{ editing: isBatchEditing, [dragId]: dragId, 'sticky-header': true }" :style="stickyScrollLeft ? { transform: 'translateX(-' + stickyScrollLeft + 'px)' } : {}">
-                    <colgroup>
-                        <col v-if="draggable" :style="stickyColumnWidths[0] ? { width: stickyColumnWidths[0] + 'px' } : { width: '20px' }" />
-                        <col v-for="(column, colIdx) in headerColumns" 
-                            :key="column.key"
-                            :style="stickyColumnWidths[draggable ? colIdx + 1 : colIdx] ? { width: stickyColumnWidths[draggable ? colIdx + 1 : colIdx] + 'px' } : (column.width ? { width: column.width + 'px' } : {})"
-                            :class="column.columnClass || ''"
-                        />
-                        <col v-if="hasActionCell" :style="stickyColumnWidths[stickyColumnWidths.length - 1] ? { width: stickyColumnWidths[stickyColumnWidths.length - 1] + 'px' } : {}" />
-                    </colgroup>
-                    <thead :class="{ [theme]: true, active: theadActive }" @click="handleTheadTap($event)">
-                        <tr>
-                            <th v-if="draggable" class="spacer-cell" :style="stickyColumnWidths[0] ? { width: stickyColumnWidths[0] + 'px' } : {}"></th>
-                            <th
-                                v-for="(column, colIdx) in headerColumns"
-                                :key="column.key"
-                                :class="[getColumnFont(column), getStickyColProps(column)?.stickyClass, slotByKey.get(column.key)?.headerLines.length > 1 ? 'stacked-header' : '']"
-                                :title="column.title || column.label"
-                                :style="[stickyColumnWidths[draggable ? colIdx + 1 : colIdx] ? { width: stickyColumnWidths[draggable ? colIdx + 1 : colIdx] + 'px' } : {}, getCloneStickyThStyle(column, colIdx)]"
-                            >
-                                <div v-for="(line, li) in slotByKey.get(column.key).headerLines" :key="li" :class="li > 0 ? 'stack-line' : ''">
-                                    <template v-for="(col, ci) in line" :key="col.key">
-                                        <span v-if="ci > 0" class="chip-sep"> | </span>
-                                        <span v-if="col.labelHtml" v-html="col.labelHtml"></span>
-                                        <span v-else>{{ col.label }}</span>
-                                        <button
-                                            v-if="isColumnSortable(col)"
-                                            @click="handleSort(col.key)"
-                                            :class="'column-button ' + (sortColumn === col.key ? 'active' : '')"
-                                        >
-                                            <span class="material-symbols-outlined">{{ getSortIcon(col.key) || 'swap_vert' }}</span>
-                                        </button>
-                                    </template>
-                                </div>
-                            </th>
-                            <th v-if="hasActionCell" class="details-header col-sticky-end" style="font-size: 20px; line-height: 1em;" :style="[stickyColumnWidths[stickyColumnWidths.length - 1] ? { width: stickyColumnWidths[stickyColumnWidths.length - 1] + 'px' } : {}, cloneDetailsStickyTransform ? { transform: cloneDetailsStickyTransform } : {}]"><span v-if="isSymbolName(actionHeader)" class="material-symbols-outlined">{{ actionHeader }}</span><template v-else>{{ actionHeader }}</template></th>
-                        </tr>
-                    </thead>
-                </table>
 
             </div>
 

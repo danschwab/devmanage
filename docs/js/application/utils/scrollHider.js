@@ -1,6 +1,6 @@
 /**
  * Hide-on-scroll steps, shared so every bar that hides feels the same: the primary nav on narrow
- * screens (PrimaryNavComponent) and sticky headers on short screens (useStickyHeader).
+ * screens and on the dashboard (PrimaryNavComponent).
  *
  * Scrolling down more than HIDE_AFTER_PX past the last turn hides; scrolling up more than
  * SHOW_AFTER_PX past it, or reaching the top, shows. Each hide or show is a new turn. Both bars

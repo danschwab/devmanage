@@ -73,7 +73,10 @@ export const ContainerComponent = {
             // Shared with the page: edit ({ active, locked, setMode, ... }) draws the Edit toggle;
             // card says it's a dashboard card (which never edits); editBarTarget is where the page's
             // table teleports its edit bar (the bottom of the frame)
-            frame: Vue.reactive({ edit: null, card: this.cardStyle, editBarTarget: null, theme: '' })
+            frame: Vue.reactive({ edit: null, card: this.cardStyle, editBarTarget: null, theme: '' }),
+            // The sideways cue: the frame body has more to scroll on that side
+            moreLeft: false,
+            moreRight: false
         };
     },
     created() {
@@ -82,6 +85,13 @@ export const ContainerComponent = {
     mounted() {
         this._size.observe(this.$el);
         this.frame.editBarTarget = this.$refs.editBar;
+        // The body's scroll width changes as its content loads: re-measure when it or any child resizes
+        this._edgeObserver = new ResizeObserver(() => this.measureEdges());
+        this._edgeObserver.observe(this.$refs.body);
+        Array.from(this.$refs.body.children).forEach(child => this._edgeObserver.observe(child));
+    },
+    updated() {
+        Array.from(this.$refs.body?.children || []).forEach(child => this._edgeObserver?.observe(child));
     },
     watch: {
         cardStyle(card) {
@@ -90,6 +100,7 @@ export const ContainerComponent = {
     },
     beforeUnmount() {
         this._size.stop();
+        this._edgeObserver?.disconnect();
     },
     computed: {
         // The frame's size tier; a dashboard card is always narrow, like a phone
@@ -169,6 +180,14 @@ export const ContainerComponent = {
         }
     },
     methods: {
+        // The sideways cue, in every browser (Firefox's overlay scrollbars hide unless the system shows
+        // them): frozen columns cast a shadow on the side with more to scroll
+        measureEdges() {
+            const body = this.$refs.body;
+            if (!body) return;
+            this.moreLeft = body.scrollLeft > 0;
+            this.moreRight = body.scrollLeft < body.scrollWidth - body.clientWidth - 1;
+        },
         // A path as a link's address (the hash route), so links open in a new tab and copy
         href(path) {
             return `#${URLRouter.shareableHash(path)}`;
@@ -343,7 +362,7 @@ export const ContainerComponent = {
                 </thead>
                 <tbody>
                     <tr><div class="print-frame-cell">
-                        <div class="content container-content">
+                        <div ref="body" class="content container-content" :class="{ 'more-left': moreLeft, 'more-right': moreRight }" @scroll.passive="measureEdges">
                             <PageNoteComponent v-if="containerPath" :container-path="containerPath" />
                             <BannerNotifications :banners="containerBanners" :scope="containerPath" />
                             <slot name="content">

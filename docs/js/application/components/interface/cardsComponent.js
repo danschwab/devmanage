@@ -1,6 +1,5 @@
 import { html, LoadingBarComponent, NavigationRegistry, parseDate } from '../../index.js';
 import { useSearch, SearchBoxComponent, scrollToActiveResult } from '../../utils/useSearch.js';
-import { useStickyHeader } from '../../utils/useStickyHeader.js';
 import { matchRows, valueContains } from '../../utils/views/searchMatch.js';
 import { formatText, escapeHtml } from '../../utils/views/fieldFormat.js';
 import { searchTiers } from '../../utils/views/resolveView.js';
@@ -95,10 +94,6 @@ export const CardsComponent = {
     },
     data() {
         return {
-            stickyActive: false,
-            stickyLeft: 0,
-            stickyWidth: 0,
-            stickySpacerHeight: 0,
             selectedSortKey: null,
             selectedSortDirection: 'asc',
             isUsingDefaultSort: true,
@@ -257,50 +252,12 @@ export const CardsComponent = {
                 scrollToActiveResult(this, this.activeSearchIndex, newMap.size);
             }
         },
-        // Parameter-only changes on the same route don't remount: recalculate the sticky header
-        'appContext.currentPath'(newPath, oldPath) {
-            if (!newPath || !oldPath || newPath === oldPath) return;
-            if (oldPath.split('?')[0] === newPath.split('?')[0] && this._stickyHeader) {
-                this._stickyHeader.reset();
-                this.$nextTick(() => this._stickyHeader.update());
-            }
-        }
     },
     mounted() {
         this.search.initializeFromUrl();
         this.search.setupUrlWatcher();
         this.applyDefaultSortColumn();
 
-        this._stickyHeader = useStickyHeader({
-            getStickyEl: () => this.$refs.stickyWrapperEl,
-            getAnchorEl: () => this.$refs.stickySpacerEl,
-            getContainerEl: () => [
-                this.$refs.cardsGridEl,
-                this.$refs.stickySpacerEl?.closest('.container'),
-            ].filter(Boolean),
-            getIsActive: () => this.stickyActive,
-            onActivate: () => {
-                const wrapper = this.$refs.stickyWrapperEl;
-                if (!this.stickyActive) {
-                    this.stickySpacerHeight = wrapper ? wrapper.offsetHeight : 0;
-                }
-                const rect = wrapper ? wrapper.getBoundingClientRect() : null;
-                this.stickyActive = true;
-                this.stickyLeft = rect ? rect.left : 0;
-                this.stickyWidth = rect ? rect.width : 0;
-            },
-            onDeactivate: () => {
-                this.stickyActive = false;
-            },
-        });
-        this.$nextTick(() => {
-            requestAnimationFrame(() => {
-                if (this._stickyHeader) this._stickyHeader.setup();
-            });
-        });
-    },
-    beforeUnmount() {
-        this._stickyHeader?.teardown();
     },
     methods: {
         // A material symbol name ('chevron_right') rather than a glyph
@@ -446,8 +403,8 @@ export const CardsComponent = {
     template: html`
         <div style="width: 100%;">
             <template v-if="showHeader">
-            <div ref="stickySpacerEl" class="sticky-header-spacer" :style="stickyActive ? { height: stickySpacerHeight + 'px', marginBottom: 'var(--padding-md)' } : { height: '0', marginBottom: '0' }"></div>
-            <div ref="stickyWrapperEl" class="sticky-header-wrapper" :style="stickyActive ? { position: 'fixed', left: stickyLeft + 'px', width: stickyWidth + 'px', zIndex: '1000' } : { marginBottom: 'var(--padding-md)' }">
+            <!-- The header bar sticks to the top of the frame body (native sticky) -->
+            <div class="sticky-header-wrapper stick-top">
                 <ContentHeaderComponent
                     :theme="theme"
                     :search="search"

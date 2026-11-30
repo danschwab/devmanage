@@ -253,7 +253,7 @@ export const PageNoteComponent = {
 
     template: html`
         <transition name="expand">
-            <div v-if="!notesStore.isLoading && currentNote" class="content">
+            <div v-if="!notesStore.isLoading && currentNote" class="page-note card">
                 <p v-if="currentNote.Size === 'Normal' || !currentNote.Size" :class="currentNote.Color || ''">{{ currentNote.Note }}</p>
                 <h3 v-else-if="currentNote.Size === 'Medium'" :class="currentNote.Color || ''">{{ currentNote.Note }}</h3>
                 <h2 v-else-if="currentNote.Size === 'Large'" :class="currentNote.Color || ''">{{ currentNote.Note }}</h2>

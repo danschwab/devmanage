@@ -339,6 +339,7 @@ const App = {
             this.$nextTick(() => {
                 const appContent = document.querySelector('#app-content');
                 if (appContent) appContent.scrollTop = 0;
+                appContent?.querySelectorAll('.container:not(.dashboard-card) .container-content').forEach(body => { body.scrollTop = 0; });
             });
         });
         // Each page has its own undo history. The dashboard's is arrange mode's layout history

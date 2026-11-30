@@ -13,7 +13,6 @@
 :root {
     /* Interface Sizes */
     --navbar-height: 80px;
-    --navbar-sticky-offset: var(--navbar-height); /* Offset for sticky headers; changes when nav hidden */
     --page-width-large: 1000px;
 
     --control-height: 38px;
@@ -116,7 +115,6 @@
         --padding-md: 8px;
         --padding-lg: 16px;
         --navbar-height: 50px;
-        --navbar-sticky-offset: var(--navbar-height);
     }
 }
 

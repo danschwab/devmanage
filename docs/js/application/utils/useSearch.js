@@ -194,7 +194,8 @@ export function useSearch(options = {}) {
         searchValue.value = '';
         searchIndex.value = null;
         if (syncWithUrl && navigationRegistry && containerPath) {
-            const appContent = document.getElementById('app-content');
+            // The page's scroller: its frame body (a page's .container-content), else #app-content
+            const appContent = document.querySelector('#app-content > .dashboard-cell > .container:not(.dashboard-card) .container-content') || document.getElementById('app-content');
             const savedTop = appContent ? appContent.scrollTop : window.scrollY;
             const savedLeft = appContent ? appContent.scrollLeft : window.scrollX;
             navigationRegistry.updatePathParametersSilently(
@@ -350,7 +351,8 @@ export function useSearch(options = {}) {
     };
 }
 
-// Scrolls #app-content so the element is centered below the component's sticky header.
+// Scrolls the element to the middle of its scroller (the frame body). Headings stick natively, so
+// the browser's own scrollIntoView keeps the result clear of them.
 export function scrollToSearchResult(el, componentEl) {
     if (!el) return;
 
@@ -362,32 +364,7 @@ export function scrollToSearchResult(el, componentEl) {
         el.classList.add('search-active-result');
     }
 
-    const container = document.getElementById('app-content');
-    
-    if (!container) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        return;
-    }
-
-    // Try native scrollIntoView first (simplest approach)
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
-    // Also try custom calculation for better sticky header awareness
-    try {
-        const stickyEl = componentEl?.querySelector('.sticky-header-wrapper');
-        const stickyH = (stickyEl && window.getComputedStyle(stickyEl).position === 'fixed')
-            ? stickyEl.offsetHeight : 0;
-
-        const containerRect = container.getBoundingClientRect();
-        const elRect = el.getBoundingClientRect();
-        const elTop = elRect.top - containerRect.top + container.scrollTop;
-        const visibleH = container.clientHeight - stickyH;
-        const target = elTop - stickyH - visibleH / 2 + el.offsetHeight / 2;
-
-        if (Math.abs(container.scrollTop - target) > 5) {
-            container.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
-        }
-    } catch (_) {}
+    el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
 }
 
 // Shared scroll implementation for components whose results use [data-search-match-idx] on a flat element.
