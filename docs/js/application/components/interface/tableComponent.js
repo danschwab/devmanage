@@ -5,6 +5,7 @@ import { formatValue, formatText, escapeHtml } from '../../utils/views/fieldForm
 import { colorFor, rowColorFor } from '../../utils/views/viewColor.js';
 import { searchWords as toSearchWords, matchRows, matchRow, valueContains, valueMatchesAny, makeHighlighter } from '../../utils/views/searchMatch.js';
 import { ContentHeaderComponent } from './contentHeaderComponent.js';
+import { Dropdown } from './dropdown.js';
 import { RowDetailsComponent } from './rowDetailsComponent.js';
 import { CellRenderer, DecorationCards, NumberCellInput, sanitizeCellText } from './cells.js';
 import { placeDecorations } from '../../utils/views/decorations.js';
@@ -1414,8 +1415,8 @@ document.addEventListener('mousemove', (e) => {
 
 export const TableComponent = {
     name: 'TableComponent',
-    components: { LoadingBarComponent, SearchBoxComponent, ContentHeaderComponent, RowDetailsComponent, CellRenderer, DecorationCards, NumberCellInput },
-    inject: ['appContext', '$modal'],
+    components: { LoadingBarComponent, SearchBoxComponent, ContentHeaderComponent, RowDetailsComponent, CellRenderer, DecorationCards, NumberCellInput, Dropdown },
+    inject: { appContext: 'appContext', $modal: '$modal', frame: { default: null } },
     props: {
         data: {
             type: Array,
@@ -1844,6 +1845,12 @@ export const TableComponent = {
         }
     },
     computed: {
+        // The page is in edit mode (frameEditMixin): a page's own table draws the edit bar at the
+        // bottom of the frame (teleported), and its header leaves the edit controls to it
+        editBarOn() {
+            return !!(this.showHeader && this.frame?.edit?.active && this.frame.editBarTarget
+                && (this.isBatchEditing || this.showSaveButton || this.hasUnsavedEdits));
+        },
         // Watch for global drag state to clear drop targets when drag ends
         // Access this computed property in template or via watcher to trigger reactivity
         isDraggingGlobally() {
@@ -4278,14 +4285,14 @@ export const TableComponent = {
                     :match-count="searchMatchCount"
                     :show-hide-toggle="hideRowsByDefault"
                     v-model:hide-rows="hideRowsOnSearchLocal"
-                    :show-refresh="showRefresh"
+                    :show-refresh="showRefresh && !editBarOn"
                     :is-loading="isLoading"
                     :dirty="hasUnsavedEdits"
                     :view-select="viewSelect"
                     @refresh="handleRefresh"
                 >
                     <template #header-area><slot name="header-area"></slot></template>
-                    <template #actions>
+                    <template v-if="!editBarOn" #actions>
                         <button
                             v-if="showNewRowButton"
                             @click="$emit('new-row')"
@@ -4303,7 +4310,7 @@ export const TableComponent = {
                             Save
                         </button>
                     </template>
-                    <template #actions-end>
+                    <template v-if="!editBarOn" #actions-end>
                         <button
                             v-if="isBatchEditing && showUndoRedo"
                             @click="handleUndo"
@@ -4324,6 +4331,32 @@ export const TableComponent = {
                         </button>
                     </template>
                 </ContentHeaderComponent>
+
+                <!-- The edit bar (edit mode): at the bottom of the frame, in the edit look. Its state, Undo,
+                     Redo and Save inline; New Item and Discard under its wrench. -->
+                <Teleport v-if="editBarOn" :to="frame.editBarTarget">
+                    <div class="edit-bar edit-flag">
+                        <span class="edit-sign" title="Editing"><span class="material-symbols-outlined">edit_note</span></span>
+                        <span class="edit-status"><b>Editing</b> <span>{{ hasUnsavedEdits ? 'Unsaved changes' : 'No changes' }}</span></span>
+                        <span class="spacer"></span>
+                        <div v-if="isBatchEditing && showUndoRedo" class="button-bar">
+                            <button type="button" class="button-symbol white" :disabled="!canUndo" title="Undo" @click="handleUndo"><span class="material-symbols-outlined">undo</span></button>
+                            <button type="button" class="button-symbol white" :disabled="!canRedo" title="Redo" @click="handleRedo"><span class="material-symbols-outlined">redo</span></button>
+                        </div>
+                        <button type="button" class="green" :disabled="isLoading || !hasUnsavedEdits" @click="handleSave">Save</button>
+                        <Dropdown icon="build" title="Edit tools" menu-class="page-menu" up>
+                            <h4 class="menu-heading">Edit</h4>
+                            <div class="stack">
+                                <button v-if="showNewRowButton" type="button" class="white" data-close :disabled="isLoading" @click="$emit('new-row')">
+                                    <span class="material-symbols-outlined">add</span>New Item
+                                </button>
+                                <button type="button" class="white" data-close :disabled="!hasUnsavedEdits" @click="handleRefresh">
+                                    <span class="material-symbols-outlined">close</span>Discard changes
+                                </button>
+                            </div>
+                        </Dropdown>
+                    </div>
+                </Teleport>
 
                 <!-- Loading/Analysis Progress Indicator -->
                 <LoadingBarComponent

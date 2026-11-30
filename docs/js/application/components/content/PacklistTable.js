@@ -4,6 +4,7 @@ import { printState } from '../../utils/printing.js';
 import { InventorySelectorModal } from './InventorySelectorModal.js';
 import { escapeHtml } from '../../utils/views/fieldFormat.js';
 import { sheetLockMixin } from '../../utils/sheetLockMixin.js';
+import { frameEditMixin } from '../../utils/frameEdit.js';
 import { packlistIndexResolutionMixin } from '../interface/IndexResolutionModal.js';
 
 // Packlist Table Hamburger Menu Component
@@ -163,7 +164,7 @@ function crateColumnStyle(label) {
 }
 
 export const PacklistTable = {
-    mixins: [sheetLockMixin, packlistIndexResolutionMixin],
+    mixins: [sheetLockMixin, packlistIndexResolutionMixin, frameEditMixin],
     components: { TableComponent },
     inject: ['$modal', 'appContext', '$notify'],
     props: {
@@ -292,17 +293,6 @@ export const PacklistTable = {
                     visible: !!this.error
                 },
                 {
-                    key: 'lock',
-                    message: this.lockedBySelf
-                        ? 'You have this pack list open for editing on another device.'
-                        : `Locked for edit by: ${this.lockOwnerDisplay}`,
-                    visible: this.lockedByOther,
-                    dismissible: false,
-                    action: this.lockedBySelf
-                        ? { label: 'Claim this device', fn: () => this.claimLock() }
-                        : null
-                },
-                {
                     key: 'conflict',
                     severity: SEVERITY.critical,
                     message: 'Another session changed this data while you have unsaved edits. Save to keep your changes or discard them.',
@@ -384,6 +374,10 @@ export const PacklistTable = {
             return banners;
         },
         
+        // The page's path for edit mode (frameEditMixin)
+        editBasePath() {
+            return String(this.containerPath || (this.tabName ? `packlist/${this.tabName}` : '')).split('?')[0];
+        },
         editMode() {
             let path = this.containerPath;
             if (!path && this.tabName) {
@@ -1279,41 +1273,6 @@ export const PacklistTable = {
                     @on-save="handleSave"
                     
                 >
-                    <template #header-area>
-                        <!-- Navigation Controls -->
-                        <div class="button-bar">
-                            <!-- Edit Mode Toggle -->
-                            <template v-if="!editMode">
-                                <button 
-                                    @click="() => tabName ? $emit('navigate-to-path', NavigationRegistry.buildPathWithCurrentParams('packlist/' + tabName, appContext?.currentPath, { edit: true })) : null"
-                                    :disabled="!lockCheckComplete || lockedByOther"
-                                    :title="!lockCheckComplete ? 'Checking lock status...' : (lockedByOther ? 'Locked by ' + (lockOwner.includes('@') ? lockOwner.split('@')[0] : lockOwner) : 'Edit this pack list')"
-                                    class="small"
-                                >
-                                    Edit
-                                </button> 
-                            </template>
-                            <template v-else>
-                                <button 
-                                    @click="() => {
-                                        if (tabName) {
-                                            const currentParams = NavigationRegistry.getParametersForContainer('packlist/' + tabName, appContext?.currentPath);
-                                            const { edit, ...paramsWithoutEdit } = currentParams;
-                                            $emit('navigate-to-path', NavigationRegistry.buildPath('packlist/' + tabName, paramsWithoutEdit));
-                                        }
-                                    }"
-                                    :disabled="isDirty"
-                                    :title="isDirty ? 'Save or discard changes before returning to view mode' : 'Return to view mode'"
-                                    class="small"
-                                >
-                                    View
-                                </button>
-                            </template>
-                            <!--this was moved span v-if="!editMode && lockedByOther" style="margin-left: 1rem; color: var(--color-text-secondary);">
-                                Locked by {{ lockOwner.includes('@') ? lockOwner.split('@')[0] : lockOwner }}
-                            </span-->
-                        </div>
-                    </template>
                     <template #cell="{ row, rowIndex, field: column, onInnerTableDirty }">
                         <template v-if="column && column.key === PIECE_NUMBER">
                             <!-- Only count visible (not marked-for-deletion) rows for Piece # -->

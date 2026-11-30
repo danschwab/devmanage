@@ -70,8 +70,10 @@ export const ContainerComponent = {
     },
     data() {
         return {
-            // What pages tell the frame: edit ({ active, locked, setMode, ... }) for the Edit toggle
-            frame: Vue.reactive({ edit: null })
+            // Shared with the page: edit ({ active, locked, setMode, ... }) draws the Edit toggle;
+            // card says it's a dashboard card (which never edits); editBarTarget is where the page's
+            // table teleports its edit bar (the bottom of the frame)
+            frame: Vue.reactive({ edit: null, card: this.cardStyle, editBarTarget: null })
         };
     },
     created() {
@@ -79,6 +81,12 @@ export const ContainerComponent = {
     },
     mounted() {
         this._size.observe(this.$el);
+        this.frame.editBarTarget = this.$refs.editBar;
+    },
+    watch: {
+        cardStyle(card) {
+            this.frame.card = card;
+        }
     },
     beforeUnmount() {
         this._size.stop();
@@ -349,6 +357,8 @@ export const ContainerComponent = {
                     </div></tr>
                 </tbody>
             </table>
+            <!-- The edit bar's place (edit mode only): the page's table teleports it here -->
+            <div ref="editBar" class="edit-bar-target"></div>
         </div>
     `
 };

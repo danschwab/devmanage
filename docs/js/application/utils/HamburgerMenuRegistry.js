@@ -4,8 +4,8 @@ import { PreferencesMenuComponent } from '../components/interface/preferencesCom
 
 const { reactive } = Vue;
 
-// Lock Removal Menu Component (reusable across all domains)
-const LockRemovalMenuComponent = {
+// Lock Removal Menu Component (reusable across all domains: the page menu and the Locked modal, frameEdit.js)
+export const LockRemovalMenuComponent = {
     name: 'LockRemovalMenuComponent',
     props: {
         getLockInfo: { type: Function, required: true },
@@ -116,31 +116,6 @@ const LockRemovalMenuComponent = {
     `
 };
 
-// A page's header buttons as a bar at the top of its menu (getMenuComponent's pageActions). Each
-// closes the menu first: an action may open its own modal.
-const PageActionsMenuComponent = {
-    name: 'PageActionsMenuComponent',
-    props: {
-        pageActions: { type: Array, required: true }
-    },
-    emits: ['close-modal'],
-    inheritAttrs: false,
-    methods: {
-        run(action) {
-            this.$emit('close-modal');
-            action.fn();
-        }
-    },
-    template: html`
-        <div class="button-bar">
-            <button v-for="action in pageActions" :key="action.key" class="white" @click="run(action)">
-                <span class="material-symbols-outlined">{{ action.icon }}</span>
-                {{ action.label }}
-            </button>
-        </div>
-    `
-};
-
 // Hamburger Menu Registry
 export class HamburgerMenuRegistry {
     constructor() {
@@ -165,11 +140,10 @@ export class HamburgerMenuRegistry {
     }
 
     /**
-     * The page menu: the registered menu with the shared items added.
-     * @param {Array<{key, icon, label, fn}>} [pageActions] - a page's header buttons, drawn as a bar
-     *        at the top of the menu instead (ContainerComponent's bookmark and share in compact chrome)
+     * The page menu (ContainerComponent's ☰): the registered menu with the shared items added. A
+     * menu config may also declare `links(path)`: the page's related pages, [{ label, path }].
      */
-    getMenuComponent(containerType, containerPath = '', pageActions = null) {
+    getMenuComponent(containerType, containerPath = '') {
         const menu = this.getMenuConfig(containerType, containerPath);
         
         // Always provide standardized props
@@ -207,11 +181,6 @@ export class HamburgerMenuRegistry {
         // For packlist menus, conditionally exclude table options if not viewing a table
         if (containerType === 'packlist' || containerPath.startsWith('packlist/')) {
             components = this.filterPacklistMenuComponents(components, containerPath);
-        }
-
-        if (pageActions?.length) {
-            components.unshift(PageActionsMenuComponent);
-            standardProps.pageActions = pageActions;
         }
 
         return {

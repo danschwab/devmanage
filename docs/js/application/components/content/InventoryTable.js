@@ -1,5 +1,6 @@
 import { html, Requests, DataView, getReactiveStore, NavigationRegistry, invalidateCache, authState, undoRegistry, EditHistoryUtils, todayISOString, ProposalUtils, getInventoryNoteMaxLength, getInventoryTabList, INVENTORY_TAB_PREFERENCES, getShortageAlertsStore, getShortageAlertDays, shortagesByItem, itemShortageCards, itemVariantCards, itemVariantFamilies, THUMBNAIL_FIELD, SEVERITY, isMarkedForDeletion, isTemporaryAdmin, paramToggleValue } from '../../index.js';
 import { sheetLockMixin } from '../../utils/sheetLockMixin.js';
+import { frameEditMixin } from '../../utils/frameEdit.js';
 import { thumbnailStyle, iconLabel } from '../../utils/views/viewStyles.js';
 import { CellRenderer, RowDeletionButton } from '../interface/cells.js';
 import { getProposalsStore, proposalPath, sendEditsToProposal } from '../../utils/inventoryProposals.js';
@@ -555,7 +556,7 @@ const INVENTORY_DELETED_VIEWS = {
 };
 
 export const InventoryTableComponent = {
-    mixins: [sheetLockMixin],
+    mixins: [sheetLockMixin, frameEditMixin],
     components: {
         DataView,
         CellRenderer,
@@ -741,17 +742,6 @@ export const InventoryTableComponent = {
         banners() {
             return [
                 {
-                    key: 'lock',
-                    message: this.lockedBySelf
-                        ? 'You have this table open for editing on another device.'
-                        : `Locked for edit by: ${this.lockOwnerDisplay}`,
-                    visible: this.lockedByOther,
-                    dismissible: false,
-                    action: this.lockedBySelf
-                        ? { label: 'Claim this device', fn: () => this.claimLock() }
-                        : null
-                },
-                {
                     key: 'conflict',
                     severity: SEVERITY.critical,
                     message: 'Another session changed this data while you have unsaved edits. Save to keep your changes or discard them.',
@@ -773,8 +763,8 @@ export const InventoryTableComponent = {
             ];
         },
         allowEdit() {
-            // Inventory is always in edit mode, unless another user or device holds the lock
-            return !this.lockedByOther && this.lockCheckComplete;
+            // In edit mode (the page bar's Edit toggle, or a draft), unless another user or device holds the lock
+            return this.isEditing && !this.lockedByOther && this.lockCheckComplete;
         },
         allowSave() {
             return this.isDirty && !this.lockedByOther && this.lockCheckComplete;

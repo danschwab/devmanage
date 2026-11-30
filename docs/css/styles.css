@@ -1316,6 +1316,55 @@ button.edit-toggle.edit-on, button.edit-toggle.edit-on:hover {
     color: var(--color-text-inverted);
 }
 
+/* The edit look (frame-and-controls-plan "Visual language"): a light red ground, a normal red border
+   all around, and a red block with the editing sign at its start. Every edit surface takes it. */
+.edit-flag {
+    display: flex;
+    align-items: center;
+    gap: var(--padding-sm) var(--padding-md);
+    color: var(--color-text);
+    background: linear-gradient(var(--color-red-bg-transparent), var(--color-red-bg-transparent)), var(--background-color);
+    border: 1px solid var(--color-red);
+}
+.edit-sign {
+    align-self: stretch;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.75em;
+    padding: 0 0.3em;
+    background-color: var(--color-red);
+    color: var(--color-text-inverted);
+}
+/* The edit bar's place: the bottom of the frame, kept in view while the page scrolls */
+.edit-bar-target {
+    position: sticky;
+    bottom: 0;
+    z-index: 1001;
+}
+.edit-bar {
+    gap: calc(var(--padding-md) / 2);
+    min-height: calc(28px + 2 * var(--padding-md));
+    box-sizing: border-box;
+    padding: 0 var(--padding-md) 0 0;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    box-shadow: 0 -12px 14px -18px var(--color-shadow);
+}
+.edit-bar .edit-sign {
+    width: calc(28px + var(--padding-md));
+    border-bottom-left-radius: var(--radius-lg);
+}
+.edit-bar .edit-status {
+    white-space: nowrap;
+}
+.edit-bar .edit-status > span {
+    color: var(--color-text-light);
+}
+.edit-bar > button {
+    width: auto;
+}
+
 /* Stacks: a column of joined members, 2px apart, only the outer corners round (the vertical button bar) */
 .stack {
     display: flex;

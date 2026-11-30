@@ -28,6 +28,20 @@ const ConfirmButtonsComponent = {
     `
 };
 
+// Choice buttons: one per choice ({ label, class, fn }), each closing the modal. Closing it any
+// other way chooses nothing.
+const ChoiceButtonsComponent = {
+    props: ['choices'],
+    methods: {
+        pick(choice) { this.$emit('close-modal'); choice.fn?.(); }
+    },
+    template: html`
+        <div class="button-bar">
+            <button v-for="choice in choices" :key="choice.label" :class="choice.class" @click="pick(choice)">{{ choice.label }}</button>
+        </div>
+    `
+};
+
 // Image content component
 const ImageContentComponent = {
     props: ['imageUrl'],
@@ -201,6 +215,11 @@ export class ModalManager {
             modalClass,
             size: 'card'
         });
+    }
+
+    /** A question with several answers: choices [{ label, class, fn }], in order */
+    choose(message, choices, title = 'Choose', modalClass = 'reading-menu') {
+        return this._create(title, ChoiceButtonsComponent, { message, choices, modalClass, size: 'card' });
     }
 
     image(imageUrl, title = 'Image') {
