@@ -309,7 +309,7 @@ export const InventoryProjectionReport = {
                         <option value="">Select Proposal</option>
                         <option v-for="name in proposalNames" :key="name" :value="name">{{ name }}</option>
                     </select>
-                    <button class="button-symbol" :disabled="!category" title="Projection details" @click="openDetails">☷</button>
+                    <button class="button-symbol" :disabled="!category" title="Projection details" @click="openDetails"><span class="material-symbols-outlined">chevron_right</span></button>
                 </ButtonBar>
             </template>
         </DataView>

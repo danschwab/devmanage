@@ -16,7 +16,6 @@ export const ScheduleMenuComponent = {
     computed: {
         menuItems() {
             return [
-                { label: 'Design Queue', action: 'designQueue' },
                 { label: 'Manage Transshipments', action: 'manageTransshipments' }
             ];
         }
@@ -25,11 +24,6 @@ export const ScheduleMenuComponent = {
         handleAction(action) {
             this.$emit('close-modal');
             switch (action) {
-                case 'designQueue':
-                    if (this.navigateToPath) {
-                        this.navigateToPath('schedule/design-queue');
-                    }
-                    break;
                 case 'manageTransshipments':
                     this.$modal.custom(TransshipmentModal, { size: 'page', tall: true }, 'Manage Transshipments');
                     break;
@@ -112,7 +106,9 @@ export const ScheduleContent = {
             components: [ScheduleMenuComponent, DashboardToggleComponent],
             props: {
                 navigateToPath: this.navigateToPath
-            }
+            },
+            // Related pages, beside the breadcrumb (frame-and-controls-plan "Controls")
+            links: (path) => (path === 'schedule' ? [{ label: 'Design Queue', path: 'schedule/design-queue' }] : [])
         });
     },
     methods: {

@@ -639,6 +639,13 @@ export const PacklistContent = {
         // Register hamburger menu for packlist
         hamburgerMenuRegistry.registerMenu('packlist', {
             components: [PacklistMenuComponent, PacklistTableMenuComponent, PacklistPinToggleComponent, DashboardToggleComponent],
+            // Related pages, beside the breadcrumb: a pack list's details
+            links: (path) => {
+                const [section, name, sub] = path.split('/');
+                return section === 'packlist' && name && !sub && !['pins', 'unlinked'].includes(name)
+                    ? [{ label: 'Details', path: `packlist/${name}/details` }]
+                    : [];
+            },
             props: {
                 refreshCallback: this.handleRefresh,
                 navigateToPath: this.navigateToPath,

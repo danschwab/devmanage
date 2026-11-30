@@ -32,7 +32,8 @@ export { PageNoteComponent, PageNoteMenuComponent } from './components/interface
 export { PreferencesMenuComponent } from './components/interface/preferencesComponent.js';
 export { OverlappingShowsModal } from './components/interface/OverlappingShowsModal.js';
 export { LoadingBarComponent } from './components/interface/loadingBarComponent.js';
-export { BannerNotifications, NotificationBubbleOverlay } from './components/interface/bannerNotifications.js';
+export { BannerNotifications, AlertMenu } from './components/interface/bannerNotifications.js';
+export { Dropdown } from './components/interface/dropdown.js';
 export { DashboardCell, DashboardArrangeLayer, observeDashboardGrid, stopObservingDashboardGrid, measureDashboardGrid, noticesOnDashboard, NOTICES_PATH, gridAreaStyle, dashboardGridStyle, DASHBOARD_CELLS } from './components/interface/dashboardComponents.js';
 export { cleanPath } from './utils/dashboardLayout.js';
 export { TableComponent, tableRowSelectionState } from './components/interface/tableComponent.js';

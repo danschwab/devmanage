@@ -198,7 +198,7 @@ export const ExpectedWorkReport = {
                         :show-advanced-button="true"
                         @search-selected="handleScheduleSearch"
                     />
-                    <button class="button-symbol" title="Expected work details" @click="openDetails">☷</button>
+                    <button class="button-symbol" title="Expected work details" @click="openDetails"><span class="material-symbols-outlined">chevron_right</span></button>
                 </ButtonBar>
             </template>
         </DataView>

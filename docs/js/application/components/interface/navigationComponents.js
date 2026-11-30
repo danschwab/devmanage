@@ -1,4 +1,6 @@
-import { html, NavigationRegistry, appSettings, runNonessentialAnalysisOnAllStores, SEVERITY, hamburgerMenuRegistry } from '../../index.js';
+import { html, NavigationRegistry, appSettings, runNonessentialAnalysisOnAllStores, SEVERITY } from '../../index.js';
+import { AlertMenu } from './bannerNotifications.js';
+import { Dropdown } from './dropdown.js';
 import { PriorityQueue } from '../../utils/priorityQueue.js';
 import { viewportChrome } from '../../utils/useContainerSize.js';
 import { createScrollHider } from '../../utils/scrollHider.js';
@@ -11,7 +13,6 @@ const SettingsMenuComponent = {
         onlyEssentialAnalysis: { type: Boolean, required: true },
         toggleDarkMode: { type: Function, required: true },
         toggleEssentialAnalysis: { type: Function, required: true },
-        openPageMenu: { type: Function, default: null },
         arrangeDashboard: { type: Function, default: null },
         isAuthenticated: { type: Boolean, default: false }
     },
@@ -24,10 +25,6 @@ const SettingsMenuComponent = {
         handleToggleDarkMode() {
             this.toggleDarkMode();
             this.$emit('close-modal');
-        },
-        handleOpenPageMenu() {
-            this.$emit('close-modal');
-            this.openPageMenu?.();
         },
         handleArrangeDashboard() {
             this.$emit('close-modal');
@@ -46,9 +43,6 @@ const SettingsMenuComponent = {
             </button>
             <button v-if="arrangeDashboard" @click="handleArrangeDashboard" class="page-menu-item">
                 Arrange Dashboard
-            </button>
-            <button v-if="openPageMenu" @click="handleOpenPageMenu" class="page-menu-item" :disabled="!isAuthenticated">
-                Open Page Menu
             </button>
         </div>
     `
@@ -80,8 +74,14 @@ export const PrimaryNavComponent = {
         currentUser: {
             type: Object,
             default: () => null
+        },
+        // The app's banners for the alert button (app.js alertBanners)
+        alertBanners: {
+            type: Array,
+            default: () => []
         }
     },
+    components: { AlertMenu, Dropdown, SettingsMenuComponent },
     emits: [
         'toggle-menu',
         'navigate-to-path',
@@ -133,27 +133,11 @@ export const PrimaryNavComponent = {
         }
     },
     methods: {
-        openSettingsMenu() {
-            this.$modal.custom(SettingsMenuComponent, {
-                modalClass: 'hamburger-menu',
-                size: 'card',
-                darkMode: this.darkMode,
-                onlyEssentialAnalysis: this.onlyEssentialAnalysis,
-                toggleDarkMode: this.toggleDarkMode,
-                toggleEssentialAnalysis: this.toggleEssentialAnalysis,
-                openPageMenu: this.openCurrentPageMenu,
-                // Not on an empty dashboard: pages are added from their own menus
-                arrangeDashboard: this.currentPage === 'dashboard' && this.isAuthenticated && NavigationRegistry.dashboardRegistry.containers.length
-                    ? () => this.appContext.arrangeDashboard()
-                    : null,
-                isAuthenticated: this.isAuthenticated
-            }, 'Application Settings');
-        },
-        openCurrentPageMenu() {
-            const containerType = this.currentPath.split('?')[0].split('/')[0];
-            const containerPath = this.currentPath.split('?')[0];
-            const menu = hamburgerMenuRegistry.getMenuComponent(containerType, containerPath);
-            this.$modal.custom(menu.components, menu.props, menu.props.title || containerType);
+        // Arrange Dashboard is offered on a dashboard with cards (pages are added from their menus)
+        arrangeDashboardFn() {
+            return this.currentPage === 'dashboard' && this.isAuthenticated && NavigationRegistry.dashboardRegistry.containers.length
+                ? () => this.appContext.arrangeDashboard()
+                : null;
         },
         updateAnalysisBanner() {
             const banners = this.$notify.getBanners('app') || [];
@@ -292,14 +276,21 @@ export const PrimaryNavComponent = {
                                 class="login-out-button">
                             {{ isAuthLoading ? 'Logging out...' : 'Logout (' + (currentUser?.name || '') + ')' }}
                         </button>
-                        <button class="button-symbol" 
-                                @click="openSettingsMenu" 
-                                title="Settings">
-                            <span class="material-symbols-outlined">more_vert</span>
-                        </button>
+                        <Dropdown icon="more_vert" title="Settings" button-class="button-symbol" menu-class="page-menu" v-slot="{ close }">
+                            <SettingsMenuComponent
+                                :dark-mode="darkMode"
+                                :only-essential-analysis="onlyEssentialAnalysis"
+                                :toggle-dark-mode="toggleDarkMode"
+                                :toggle-essential-analysis="toggleEssentialAnalysis"
+                                :arrange-dashboard="arrangeDashboardFn()"
+                                :is-authenticated="isAuthenticated"
+                                @close-modal="close" />
+                        </Dropdown>
                     </div>
                 </span>
-                
+
+                <!-- The app's alerts: outside the links, so they stay in view when the nav collapses -->
+                <transition name="grow"><span v-if="isAuthenticated && alertBanners.length" class="grow nav-alerts"><AlertMenu :banners="alertBanners" scope="app" /></span></transition>
                 <button class="nav-toggle button-symbol white" @click="$emit('toggle-menu')">
                     <span v-if="isMenuOpen" class="material-symbols-outlined">close</span>    
                     <slot v-else>☰</slot>
@@ -310,6 +301,12 @@ export const PrimaryNavComponent = {
 };
 
 
+/**
+ * The page's title as a breadcrumb (frame-and-controls-plan "Visual language"). The full trail:
+ * each ancestor a link, the current page selected (the lighter blue, underlined). `compact` (the
+ * medium and narrow tiers): ← to the parent, then the current page as a plain title. A dashboard
+ * card: its name alone, a plain title.
+ */
 export const BreadcrumbComponent = {
     props: {
         containerPath: {
@@ -324,27 +321,12 @@ export const BreadcrumbComponent = {
             type: Boolean,
             default: false
         },
-        containerId: {
-            type: String,
-            required: false
+        compact: {
+            type: Boolean,
+            default: false
         }
     },
-    data() {
-        return {
-            showHoverPath: false
-        };
-    },
-    mounted() {
-        // Watch the NavigationRegistry version ref for changes
-        // When routes are registered, routeRegistrationVersion increments and triggers re-render
-        this.$watch(
-            () => NavigationRegistry.routeRegistrationVersion.value,
-            () => {
-                // Vue automatically re-evaluates pathSegmentsWithNames computed property
-                // because it accesses routeRegistrationVersion
-            }
-        );
-    },
+    emits: ['navigate-to-path'],
     computed: {
         // Extract clean path without query parameters for breadcrumb display
         cleanPath() {
@@ -397,6 +379,13 @@ export const BreadcrumbComponent = {
         parentPath() {
             if (this.pathSegments.length <= 1) return '';
             return this.pathSegments.slice(0, -1).join('/');
+        },
+        parentName() {
+            return this.pathSegmentsWithNames.length > 1 ? this.pathSegmentsWithNames[this.pathSegmentsWithNames.length - 2].name : '';
+        },
+        // The whole trail in words, the plain title's tooltip
+        trailText() {
+            return this.pathSegmentsWithNames.map(segment => segment.name).join(' / ');
         }
     },
     methods: {
@@ -414,68 +403,33 @@ export const BreadcrumbComponent = {
             // Auto-generate name if not found
             return segmentId.charAt(0).toUpperCase() + segmentId.slice(1);
         },
-        navigateToBreadcrumb(index) {
-            if (index < this.pathSegments.length - 1) {
-                const targetPath = this.pathSegments.slice(0, index + 1).join('/');
-                
-                // Emit string path for navigation
-                this.$emit('navigate-to-path', targetPath);
-            }
+        // A path as a link's address (the hash route: spaces as +), so links open in a new tab
+        href(path) {
+            return `#${path.replace(/ /g, '+')}`;
         },
-        showHoverBreadcrumb() {
-            this.showHoverPath = true;
-        },
-        hideHoverBreadcrumb() {
-            this.showHoverPath = false;
+        go(path) {
+            this.$emit('navigate-to-path', path);
         }
     },
     template: html`
-        <div v-if="containerPath" class="breadcrumb-nav">
-            <!-- Full breadcrumb path for non-card containers -->
-            <div v-if="!cardStyle" class="breadcrumb-path">
+        <nav v-if="containerPath" class="breadcrumb-nav" aria-label="Breadcrumb">
+            <span v-if="cardStyle" class="breadcrumb-current" :title="trailText">{{ displayTitle }}</span>
+            <div v-else-if="compact" class="breadcrumb-path">
+                <a v-if="canGoBack" class="button-symbol white" :href="href(parentPath)" :title="'Back to ' + parentName" @click.prevent="go(parentPath)">
+                    <span class="material-symbols-outlined">arrow_back</span>
+                </a>
+                <span class="breadcrumb-current" :title="trailText">{{ displayTitle }}</span>
+            </div>
+            <div v-else class="breadcrumb-path">
                 <template v-for="(segment, index) in pathSegmentsWithNames" :key="segment.id">
-                    <span 
-                        class="breadcrumb-segment"
-                        :class="{ 
-                            'active': index === pathSegmentsWithNames.length - 1,
-                            'page-highlight': index === 0 
-                        }"
-                        @click="navigateToBreadcrumb(index)">
-                        {{ segment.name }}
-                    </span>
-                    <span v-if="index < pathSegmentsWithNames.length - 1" class="breadcrumb-separator">/</span>
+                    <span v-if="index === pathSegmentsWithNames.length - 1" class="breadcrumb-segment active" aria-current="page">{{ segment.name }}</span>
+                    <template v-else>
+                        <a class="breadcrumb-segment" :href="href(segment.path)" @click.prevent="go(segment.path)">{{ segment.name }}</a>
+                        <span class="breadcrumb-separator">/</span>
+                    </template>
                 </template>
             </div>
-            <!-- Current location with hover overlay for dashboard cards -->
-            <div v-else class="breadcrumb-card-container">
-                <span v-if="!showHoverPath" class="breadcrumb-current" 
-                    @mouseenter="showHoverBreadcrumb" 
-                    @mouseleave="hideHoverBreadcrumb">
-                    {{ displayTitle }}
-                </span>
-
-                <!-- Hover overlay with full breadcrumb path -->
-                <div v-else-if="showHoverPath" class="breadcrumb-hover-overlay"
-                     @mouseenter="showHoverBreadcrumb" 
-                     @mouseleave="hideHoverBreadcrumb">
-                    <div class="breadcrumb-path">
-                        <template v-for="(segment, index) in pathSegmentsWithNames" :key="segment.id">
-                            <span 
-                                class="breadcrumb-segment"
-                                :class="{ 
-                                    'active': index === pathSegmentsWithNames.length - 1,
-                                    'page-highlight': index === 0 
-                                }"
-                                @click="navigateToBreadcrumb(index)">
-                                {{ segment.name }}
-                            </span>
-                            <span v-if="index < pathSegmentsWithNames.length - 1" class="breadcrumb-separator">/</span>
-                        </template>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <!-- Traditional Title (fallback) -->
+        </nav>
         <h2 v-else-if="title">{{ displayTitle }}</h2>
     `
 };

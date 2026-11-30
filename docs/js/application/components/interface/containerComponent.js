@@ -1,15 +1,30 @@
 import { html, BreadcrumbComponent, NavigationRegistry, BannerNotifications, SEVERITY, offsetToISO, parseDate, toUSDateString } from '../../index.js';
+import { AlertMenu } from './bannerNotifications.js';
 import { PageNoteComponent } from './pageNoteComponent.js';
+import { Dropdown } from './dropdown.js';
 import { URLRouter } from '../../utils/urlRouter.js';
-import { viewportChrome } from '../../utils/useContainerSize.js';
+import { useContainerSize } from '../../utils/useContainerSize.js';
 import { printState } from '../../utils/printing.js';
 
-// Container component functionality
+/**
+ * The page frame (frame-and-controls-plan "Frame"): the page bar, then the page's content.
+ *
+ * The page bar has two groups. The title: the breadcrumb (the full trail at the wide tier, else
+ * the page with ← to its parent; a dashboard card's name alone) and the page's related links. The
+ * tools: the page's alert button (its banners once they have scrolled out of view), the Edit
+ * toggle when the page edits (frame.edit), and ☰, the page menu: the section's registered menu,
+ * then the shared tools. When both groups don't fit, the tools take a second line.
+ *
+ * Pages reach the frame through the injected `frame` object: `frame.edit` (set by a page that
+ * edits) draws the Edit toggle.
+ */
 export const ContainerComponent = {
     components: {
         BreadcrumbComponent,
         PageNoteComponent,
-        BannerNotifications
+        BannerNotifications,
+        AlertMenu,
+        Dropdown
     },
     props: {
         containerId: {
@@ -49,16 +64,45 @@ export const ContainerComponent = {
     provide() {
         return {
             // Provide navigation parameters to child components
-            navigationParameters: () => this.navigationParameters
+            navigationParameters: () => this.navigationParameters,
+            frame: this.frame
         };
     },
+    data() {
+        return {
+            // What pages tell the frame: edit ({ active, locked, setMode, ... }) for the Edit toggle
+            frame: Vue.reactive({ edit: null })
+        };
+    },
+    created() {
+        this._size = useContainerSize();
+    },
+    mounted() {
+        this._size.observe(this.$el);
+    },
+    beforeUnmount() {
+        this._size.stop();
+    },
     computed: {
-        // A page in compact chrome: its header has an X back to the dashboard instead of its actions,
-        // which move to the top of its page menu
-        compactPage() {
-            return !this.cardStyle && viewportChrome.compact;
+        // The frame's size tier; a dashboard card is always narrow, like a phone
+        tier() {
+            return this.cardStyle ? 'narrow' : this._size.tier.value;
         },
-        // A page's own actions, in its header or its page menu
+        // Related links sit beside the breadcrumb, except at the narrow tier (then in ☰ Navigate)
+        linksInline() {
+            return this.tier !== 'narrow';
+        },
+        // The page's related pages, as its section's menu declares them ({ label, path })
+        relatedLinks() {
+            if (!this.containerPath) return [];
+            const cleanPath = this.containerPath.split('?')[0];
+            return this.hamburgerMenuRegistry.getMenuConfig(this.containerType, cleanPath).links?.(cleanPath) || [];
+        },
+        // The page's banners that have scrolled out of view: the page bar's alert button
+        pageAlerts() {
+            return this.$notify.getAllScrolledOutBanners().filter(b => b._scope === this.containerPath);
+        },
+        // A page's own actions, in its page menu's Tools
         pageActions() {
             if (this.cardStyle || !this.containerPath) return [];
             return [
@@ -104,12 +148,9 @@ export const ContainerComponent = {
             void printState.active;
             return new Date().toLocaleDateString();
         },
-        headerActions() {
-            return this.compactPage ? [] : this.pageActions;
-        },
-        hamburgerMenuComponent() {
-            const menuActions = this.compactPage ? this.pageActions : null;
-            return this.hamburgerMenuRegistry.getMenuComponent(this.containerType, this.containerPath, menuActions);
+        // The section's menu components and their props, drawn in ☰
+        pageMenu() {
+            return this.hamburgerMenuRegistry.getMenuComponent(this.containerType, this.containerPath);
         },
         // Get navigation parameters from NavigationRegistry
         navigationParameters() {
@@ -120,14 +161,22 @@ export const ContainerComponent = {
         }
     },
     methods: {
-        openHamburgerMenu() {
-            if (this.hamburgerMenuComponent) {
-                this.$modal.custom(
-                    this.hamburgerMenuComponent.components,
-                    this.hamburgerMenuComponent.props || {},
-                    this.title
-                );
+        // A path as a link's address (the hash route), so links open in a new tab and copy
+        href(path) {
+            return `#${URLRouter.shareableHash(path)}`;
+        },
+        go(path) {
+            this.$emit('navigate-to-path', path);
+        },
+        // The Edit toggle. A dashboard card never edits: Edit opens its page in edit mode.
+        toggleEdit() {
+            const edit = this.frame.edit;
+            if (this.cardStyle) {
+                const cleanPath = this.containerPath.split('?')[0];
+                this.go(NavigationRegistry.buildPath(cleanPath, { ...this.currentParams, edit: true }));
+                return;
             }
+            edit.setMode(!edit.active);
         },
         expandContainer() {
             this.$emit('expand-container', {
@@ -215,38 +264,55 @@ export const ContainerComponent = {
     },
     template: html `
         <div class="container" :class="{ 'dashboard-card': cardStyle, bare }">
-            <div v-if="showHeader" class="container-header">
-                <BreadcrumbComponent
-                    :container-path="containerPath"
-                    :title="title"
-                    :card-style="cardStyle"
-                    :container-id="containerId"
-                    @navigate-to-path="(path) => $emit('navigate-to-path', path)" />
-                <div style="flex-grow: 1;"></div>
-                <div class="button-group">
-                    <button v-if="hamburgerMenuComponent"
-                            class="button-symbol white"
-                            @click="openHamburgerMenu"
-                            title="Page Menu">☰</button>
-                    <button v-if="cardStyle"
-                            class="button-symbol white" 
-                            @click="expandContainer" 
-                            title="Expand to page">
+            <div v-if="showHeader" class="container-header page-bar">
+                <div class="bar-title">
+                    <BreadcrumbComponent
+                        :container-path="containerPath"
+                        :title="title"
+                        :card-style="cardStyle"
+                        :compact="tier !== 'wide'"
+                        @navigate-to-path="go" />
+                    <span v-if="linksInline && relatedLinks.length" class="related-links">
+                        <a v-for="link in relatedLinks" :key="link.path" :href="href(link.path)" @click.prevent="go(link.path)">{{ link.label }}</a>
+                    </span>
+                </div>
+                <div class="bar-tools">
+                    <transition name="grow"><span v-if="pageAlerts.length" class="grow"><AlertMenu :banners="pageAlerts" :scope="containerPath" /></span></transition>
+                    <!-- The page's actions, one bar: the Edit toggle (or Locked) and ☰ -->
+                    <div class="button-bar page-actions">
+                        <template v-if="frame.edit">
+                            <button v-if="frame.edit.locked" type="button" class="white edit-toggle" :class="{ 'button-symbol': tier === 'narrow' }"
+                                    :title="frame.edit.locked" @click="frame.edit.showLock()">
+                                <span class="material-symbols-outlined">lock</span><span v-if="tier !== 'narrow'">Locked</span>
+                            </button>
+                            <button v-else type="button" class="white edit-toggle" :class="{ 'edit-on': frame.edit.active, 'button-symbol': tier === 'narrow' }"
+                                    :aria-pressed="!!frame.edit.active" :disabled="!!frame.edit.blocked"
+                                    :title="frame.edit.blocked || (frame.edit.active ? 'Leave edit mode' : cardStyle ? 'Edit (opens the page)' : 'Edit')"
+                                    @click="toggleEdit">
+                                <span class="material-symbols-outlined">edit</span><span v-if="tier !== 'narrow'">Edit</span>
+                            </button>
+                        </template>
+                        <Dropdown icon="menu" title="Page Menu" menu-class="page-menu" v-slot="{ close }">
+                            <template v-if="!linksInline && relatedLinks.length">
+                                <h4 class="menu-heading">Navigate</h4>
+                                <div class="stack">
+                                    <a v-for="link in relatedLinks" :key="link.path" class="menu-link" :href="href(link.path)" @click.prevent="close(); go(link.path)">{{ link.label }}</a>
+                                </div>
+                            </template>
+                            <component v-for="(component, index) in pageMenu.components" :key="index" :is="component" v-bind="pageMenu.props" @close-modal="close" />
+                            <template v-if="pageActions.length">
+                                <h4 class="menu-heading">Tools</h4>
+                                <div class="stack">
+                                    <button v-for="action in pageActions" :key="action.key" type="button" class="white" data-close @click="action.fn">
+                                        <span class="material-symbols-outlined">{{ action.icon }}</span>{{ action.label }}
+                                    </button>
+                                </div>
+                            </template>
+                        </Dropdown>
+                    </div>
+                    <a v-if="cardStyle" class="button-symbol white" :href="href(containerPath)" title="Open the page" @click.prevent="expandContainer">
                         <span class="material-symbols-outlined">expand_content</span>
-                    </button>
-                    <button v-for="action in headerActions"
-                            :key="action.key"
-                            class="button-symbol white"
-                            @click="action.fn"
-                            :title="action.label">
-                        <span class="material-symbols-outlined">{{ action.icon }}</span>
-                    </button>
-                    <button v-if="compactPage"
-                            class="button-symbol white"
-                            @click="$emit('navigate-to-path', 'dashboard')"
-                            title="Close (back to the dashboard)">
-                        <span class="material-symbols-outlined">close</span>
-                    </button>
+                    </a>
                 </div>
             </div>
 

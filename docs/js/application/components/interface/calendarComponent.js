@@ -459,7 +459,7 @@ export const CalendarComponent = {
                 title: this.effectiveAction.title || this.effectiveAction.label || ''
             };
         },
-        // A material symbol name ('calendar_month') rather than a glyph ('☷')
+        // A material symbol name ('calendar_month', 'chevron_right') rather than a glyph
         isSymbolName(text) {
             return typeof text === 'string' && /^[a-z][a-z0-9_]*$/.test(text);
         },
@@ -576,7 +576,7 @@ export const CalendarComponent = {
                                     :disabled="isActionDisabled(seg.row)"
                                     :title="effectiveAction.title || effectiveAction.label || 'Details'"
                                     @click.stop="handleActionButton(seg.row)"
-                                ><template v-if="effectiveAction.label">{{ effectiveAction.label }}</template><span v-else-if="isSymbolName(effectiveAction.icon)" class="material-symbols-outlined">{{ effectiveAction.icon }}</span><template v-else>{{ effectiveAction.icon || '☷' }}</template></button>
+                                ><template v-if="effectiveAction.label">{{ effectiveAction.label }}</template><span v-else-if="isSymbolName(effectiveAction.icon)" class="material-symbols-outlined">{{ effectiveAction.icon }}</span><template v-else>{{ effectiveAction.icon || '›' }}</template></button>
                             </div>
                             <div class="chip-text">
                                 <!-- N chip lines (resolved.calendar.chip); the first line is the title line -->

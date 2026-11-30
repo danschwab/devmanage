@@ -2895,7 +2895,7 @@ export const TableComponent = {
         isColumnSortable(column) {
             return !!column.sortable;
         },
-        // A material symbol name ('calendar_month') rather than a glyph ('☷')
+        // A material symbol name ('calendar_month', 'chevron_right') rather than a glyph
         isSymbolName(text) {
             return typeof text === 'string' && /^[a-z][a-z0-9_]*$/.test(text);
         },
@@ -4555,9 +4555,9 @@ export const TableComponent = {
                                             title="Toggle Details"
                                             :class="[theme, 'button-symbol', 'details-toggle', isRowExpanded(idx) ? 'expanded' : 'collapsed', hasDetailsSearchMatch(row) ? 'search-match' : '']"
                                         >
-                                            <span v-if="isRowExpanded(idx)" class="material-symbols-outlined">close</span>
+                                            <span v-if="isRowExpanded(idx)" class="material-symbols-outlined">expand_more</span>
                                             <span v-else-if="isSymbolName(effectiveAction.icon)" class="material-symbols-outlined">{{ effectiveAction.icon }}</span>
-                                            <template v-else>{{ effectiveAction.icon || '☷' }}</template>
+                                            <template v-else>{{ effectiveAction.icon || '›' }}</template>
                                         </button>
                                         <button
                                             v-else
@@ -4565,7 +4565,7 @@ export const TableComponent = {
                                             :disabled="isActionDisabled(row)"
                                             :title="effectiveAction.title || effectiveAction.label || 'Open'"
                                             :class="[theme, effectiveAction.label ? 'action-button' : 'button-symbol', 'row-action-button', isDetailsOnlyMatch(row) ? 'search-match' : '']"
-                                        ><template v-if="effectiveAction.label">{{ effectiveAction.label }}</template><span v-else-if="isSymbolName(effectiveAction.icon)" class="material-symbols-outlined">{{ effectiveAction.icon }}</span><template v-else>{{ effectiveAction.icon || '☷' }}</template></button>
+                                        ><template v-if="effectiveAction.label">{{ effectiveAction.label }}</template><span v-else-if="isSymbolName(effectiveAction.icon)" class="material-symbols-outlined">{{ effectiveAction.icon }}</span><template v-else>{{ effectiveAction.icon || '›' }}</template></button>
                                 </td>
                             </tr>
                             

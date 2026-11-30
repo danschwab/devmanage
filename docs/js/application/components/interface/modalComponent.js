@@ -74,6 +74,8 @@ export const ModalComponent = {
         }
     },
     mounted() {
+        // A menu (Dropdown) is in the top layer, above every modal: one that opened this modal closes
+        document.querySelectorAll('.dropdown-menu:popover-open').forEach(menu => menu.hidePopover());
         // Add keyboard event listener when modal is visible
         if (this.isVisible) {
             window.addEventListener('keydown', this.handleKeyDown);

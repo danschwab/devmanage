@@ -101,9 +101,17 @@ nav #navbar a {
 }
 nav #navbar a.active {
     color: var(--color-primary-light);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: .3em;
 }
 nav #navbar a:hover {
     text-decoration: underline;
+}
+/* The app's alert button, beside the links (and beside the toggle when the nav collapses) */
+nav .nav-alerts {
+    align-self: center;
+    margin-right: var(--padding-md);
 }
 
 footer {
@@ -241,11 +249,12 @@ div#app-content > div.empty-message,
 
 
 .container-header {
+    --bar-gap: calc(var(--padding-md) / 2);
     display: flex;
-    flex-wrap: wrap-reverse;
-    gap: calc(var(--padding-md) / 2);
+    flex-wrap: wrap;
+    gap: var(--padding-sm) var(--bar-gap);
     z-index: 1000;
-    justify-content: end;
+    justify-content: flex-start;
     align-items: center;
     padding: var(--padding-md);
     border-bottom: 1px solid var(--color-border);
@@ -661,41 +670,90 @@ div#app-content > .sign-in-card {
 
 
 
-/* breadcrumbs */
+/* The page bar (containerComponent.js): the title group, then the tools, which take a second line
+   (whole) when both don't fit; the title is never cut short */
+.page-bar .bar-title {
+    display: flex;
+    align-items: center;
+    gap: var(--bar-gap);
+    flex: 0 1 auto;
+    max-width: 100%;
+    min-height: 28px;
+}
+.page-bar .bar-tools {
+    display: flex;
+    align-items: center;
+    gap: var(--bar-gap);
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-left: auto;
+}
+/* The page bar's buttons keep their own size (the narrow tier would stretch them) */
+.container-header.page-bar .bar-tools button {
+    width: auto;
+    flex-grow: 0;
+}
+
+/* Breadcrumb: ancestors are links; the current page is selected (the lighter blue, underlined) in
+   a trail, and a plain black title when it stands alone (a card, the compact page bar) */
 .breadcrumb-nav {
     max-width: 100%;
 }
 .breadcrumb-path, .breadcrumb-current {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: end;
-    gap: 0.5rem;
+    gap: 0 0.5rem;
     font-size: 1rem;
     font-weight: 600;
     color: var(--color-text);
-    overflow: hidden;
 }
-.breadcrumb-path .breadcrumb-segment:not(.active) {
-    color: var(--color-text-light);
+.breadcrumb-current {
+    overflow-wrap: anywhere;
 }
-.breadcrumb-path .breadcrumb-segment:not(.active):hover {
+.breadcrumb-path a.breadcrumb-segment {
+    color: var(--color-primary);
+    text-decoration: none;
+    white-space: nowrap;
+}
+.breadcrumb-path a.breadcrumb-segment:hover {
     text-decoration: underline;
-    color: var(--color-text);
-    cursor: pointer;
+    text-underline-offset: .25em;
+}
+.breadcrumb-path .breadcrumb-segment.active:not(:only-child) {
+    color: var(--color-primary-light);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: .3em;
 }
 .breadcrumb-path .breadcrumb-separator {
     color: var(--color-gray);
     font-weight: 200;
 }
-
-/* Dashboard card breadcrumb hover functionality */
-.breadcrumb-card-container {
-    position: relative;
-    padding-right: var(--padding-md)
+/* Related links: past a divider, each ending in › (never underlined) */
+.related-links {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--padding-md) * 1.5);
+    margin-left: calc(var(--padding-md) / 2);
+    padding-left: calc(var(--padding-md) * 1.5);
+    border-left: 2px solid var(--color-border);
+    white-space: nowrap;
 }
-
-.breadcrumb-hover-overlay {
-    z-index: 1000;
+.related-links a, .page-menu a.menu-link {
+    color: var(--color-primary);
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+.related-links a:hover {
+    text-decoration: underline;
+    text-underline-offset: .25em;
+}
+.related-links a::after, .page-menu a.menu-link::after {
+    content: '›';
+    display: inline-block;
+    margin-left: .3em;
 }
 
 
@@ -820,7 +878,7 @@ button.card {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--padding-md);
+    gap: var(--padding-sm);
     grid-column: 1 / -1;
     width: 100%;
 }
@@ -837,14 +895,6 @@ button.card {
     max-width: unset;
 }
 
-.banner-notifications-bubble.selection-action-bubble {
-    position: fixed;
-    bottom: var(--padding-lg);
-    right: var(--padding-lg);
-    left: unset;
-    transform: unset;
-    z-index: 5000;
-}
 
 /* The view menu (viewSelectComponent.js): a button drawn as the page's selects (the current view's
    icon and the select chevron), and its column of views dropped under it; the component sets the
@@ -902,15 +952,15 @@ button.view-select-menu:hover {
     gap: var(--padding-sm);
 }
 
-.button-bar > :first-child:not(:last-child), .button-bar > :first-child:not(:last-child) > input {
+.button-bar > :nth-child(1 of :not(.dropdown-menu)):not(:nth-last-child(1 of :not(.dropdown-menu))), .button-bar > :nth-child(1 of :not(.dropdown-menu)):not(:nth-last-child(1 of :not(.dropdown-menu))) > input {
     border-radius: var(--radius-md) 0 0 var(--radius-md);
     /*border-right: 2px solid var(--background-color);*/
 }
-.button-bar > :not(:first-child):not(:last-child), .button-bar > :not(:first-child):not(:last-child) > input {
+.button-bar > :not(.dropdown-menu):not(:nth-child(1 of :not(.dropdown-menu))):not(:nth-last-child(1 of :not(.dropdown-menu))), .button-bar > :not(.dropdown-menu):not(:nth-child(1 of :not(.dropdown-menu))):not(:nth-last-child(1 of :not(.dropdown-menu))) > input {
     border-radius: 0;
     /*border-right: 2px solid var(--background-color);*/
 }
-.button-bar > :last-child:not(:first-child), .button-bar > :last-child:not(:first-child) > input {
+.button-bar > :nth-last-child(1 of :not(.dropdown-menu)):not(:nth-child(1 of :not(.dropdown-menu))), .button-bar > :nth-last-child(1 of :not(.dropdown-menu)):not(:nth-child(1 of :not(.dropdown-menu))) > input {
     border-radius: 0 var(--radius-md) var(--radius-md) 0;
 }
 .button-symbol {
@@ -1138,26 +1188,172 @@ button.view-select-menu:hover {
 }
 
 
-.hamburger-menu > .content button, .hamburger-menu >.content .button-bar {
+.hamburger-menu > .content button, .hamburger-menu >.content .button-bar,
+.page-menu button, .page-menu .button-bar {
     margin: 0;
     margin-top: var(--padding-sm);
     max-width:100%;
     width: 100%;
 }
-.hamburger-menu .button-bar button {
+.hamburger-menu .button-bar button, .page-menu .button-bar button {
     margin: 0;
 }
 
-.hamburger-menu ul {
+.hamburger-menu ul, .page-menu ul {
     list-style: none;
     padding: 0;
     margin:0;
 }
-.hamburger-menu ul li:first-child button {
+.hamburger-menu ul li:first-child button, .page-menu ul li:first-child button {
     margin: 0;
 }
 
 
+
+/* Dropdown (dropdown.js): a menu in the top layer under its button, drawn like a modal's box */
+.dropdown-menu {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    box-sizing: border-box;
+    min-width: 220px;
+    max-width: min(360px, calc(100vw - 16px));
+    max-height: 70vh;
+    overflow: auto;
+    padding: var(--padding-md);
+    background-color: var(--background-color);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 4px 8px var(--color-shadow);
+}
+.dropdown-menu:popover-open {
+    display: flex;
+    flex-direction: column;
+    gap: var(--padding-sm);
+}
+.dropdown-menu .menu-heading {
+    margin: var(--padding-sm) 0 0;
+    font-size: 0.75rem;
+    font-weight: normal;
+    color: var(--color-text-light);
+}
+.dropdown-menu .menu-heading:not(:first-child) {
+    margin-top: var(--padding-md);
+}
+/* A menu row that navigates: blue text in a white box, › at the end; hover strengthens its bottom
+   border instead of underlining */
+.page-menu a.menu-link {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.375rem 0.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--background-color);
+}
+.page-menu a.menu-link:hover {
+    border-bottom-color: var(--color-primary);
+    box-shadow: inset 0 -1px var(--color-primary);
+}
+.page-menu .stack > button {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    text-align: left;
+}
+.alert-menu {
+    min-width: 280px;
+    max-width: min(440px, calc(100vw - 16px));
+}
+
+/* Every control in the page menu takes the menu's width */
+.dropdown-menu.page-menu button:not(.button-symbol), .dropdown-menu.page-menu .button-bar {
+    width: 100%;
+    max-width: 100%;
+}
+.dropdown-menu.page-menu .button-bar > button {
+    flex: 1 1 0;
+}
+
+/* A symbol that navigates (← to the parent, a card's expand): an <a> drawn as a white symbol button,
+   its icon black (a tool's icon is gray) */
+a.button-symbol.white {
+    background-color: var(--background-color);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: 2px 2px 8px -4px var(--color-shadow);
+    text-decoration: none;
+    cursor: pointer;
+}
+a.button-symbol.white:hover {
+    background-color: var(--background-color-hover);
+}
+
+/* Alert buttons (bannerNotifications.js AlertMenu): the most urgent alert's colour and symbol, and the count */
+button.alert-button {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    width: auto;
+    padding: 0 0.4rem;
+    min-height: 28px;
+    font-weight: bold;
+}
+
+/* The Edit toggle (containerComponent.js): white while off, filled in the edit red while on */
+button.edit-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    width: auto;
+}
+button.edit-toggle.edit-on, button.edit-toggle.edit-on:hover {
+    background-color: var(--color-red);
+    border-color: var(--color-red);
+    color: var(--color-text-inverted);
+}
+
+/* Stacks: a column of joined members, 2px apart, only the outer corners round (the vertical button bar) */
+.stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--padding-sm);
+}
+.stack > :not(.dropdown-menu) {
+    border-radius: 0;
+}
+.stack > :nth-child(1 of :not(.dropdown-menu)) {
+    border-top-left-radius: var(--radius-lg);
+    border-top-right-radius: var(--radius-lg);
+}
+.stack > :nth-last-child(1 of :not(.dropdown-menu)) {
+    border-bottom-left-radius: var(--radius-lg);
+    border-bottom-right-radius: var(--radius-lg);
+}
+
+/* Nothing pops into a bar: a control that comes and goes grows in and out sideways. Its wrapper's one
+   grid column runs from nothing to the control's width (minmax(0, …): the control's padding would hold
+   it open), and a negative margin takes back the bar's gap. */
+.grow {
+    display: inline-grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: none;
+}
+.grow > * {
+    min-width: 0;
+}
+.grow-enter-active, .grow-leave-active {
+    overflow: hidden;
+    transition: grid-template-columns 0.3s ease, margin 0.3s ease, opacity 0.25s ease;
+}
+.grow-enter-from, .grow-leave-to {
+    grid-template-columns: minmax(0, 0fr);
+    margin-left: calc(-1 * var(--bar-gap, var(--padding-md)));
+    opacity: 0;
+}
 
 /* Table Styling */
 
@@ -2727,6 +2923,10 @@ td .cell-button-list > .card {
         width: 100%;
         flex-grow: 1;
     }
+    header .nav-alerts button {
+        width: auto;
+        flex-grow: 0;
+    }
 
 }
 
@@ -2998,7 +3198,7 @@ td .cell-button-list > .card {
     }
 
     /* App chrome and controls never print */
-    header, footer, .modal-overlay, .banner-notifications-container, .banner-notifications-bubble,
+    header, footer, .modal-overlay, .banner-notifications-container, .dropdown-menu, .page-bar .bar-tools,
     .container-header, .content-header, .sticky-header-wrapper, .sticky-header,
     .content-footer, .column-button, button,
     tfoot:has(.new-row-button), th.details-header, td.details-cell, tr.details-row-container {

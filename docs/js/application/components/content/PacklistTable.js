@@ -1309,7 +1309,6 @@ export const PacklistTable = {
                                     View
                                 </button>
                             </template>
-                            <button @click="() => tabName ? $emit('navigate-to-path', 'packlist/' + tabName + '/details') : null" class="button-symbol" title="View Packlist Details">☷</button>
                             <!--this was moved span v-if="!editMode && lockedByOther" style="margin-left: 1rem; color: var(--color-text-secondary);">
                                 Locked by {{ lockOwner.includes('@') ? lockOwner.split('@')[0] : lockOwner }}
                             </span-->

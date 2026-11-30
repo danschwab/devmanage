@@ -1,4 +1,5 @@
-import { html, statusColor } from '../../index.js';
+import { html, statusColor, SEVERITY } from '../../index.js';
+import { Dropdown } from './dropdown.js';
 
 /**
  * Dismiss a banner: a banner in the bus is removed from it (which triggers its watchers, such as
@@ -15,74 +16,41 @@ function dismissBanner(notify, scope, key) {
 }
 
 
+// A banner's place among the severities, most urgent first (data_management/utils/severity.js)
+const severityRank = (banner) => {
+    const order = Object.values(SEVERITY);
+    const rank = order.indexOf(banner.severity);
+    return rank < 0 ? order.length : rank;
+};
+
 /**
- * NotificationBubbleOverlay — global fixed overlay showing alert bubbles for all
- * scrolled-out notifications from all BannerNotifications instances.
- *
- * Rendered once at the app level. Reads from notificationBus.getAllScrolledOutBanners().
+ * AlertMenu — an alert button with the count, in the most urgent banner's colour and symbol (a
+ * warning sign for red, orange and yellow, else information), that drops down the banners as a
+ * stack. The page bar shows one for its banners once they have scrolled out of view; the app bar
+ * for the app's banners.
  */
-export const NotificationBubbleOverlay = {
-    inject: ['$modal', '$notify'],
+export const AlertMenu = {
+    components: { Dropdown },
+    props: {
+        banners: { type: Array, default: () => [] },
+        scope: { type: String, required: true }
+    },
     computed: {
-        scrolledOutBanners() {
-            return this.$notify.getAllScrolledOutBanners();
+        worst() {
+            return [...this.banners].sort((a, b) => severityRank(a) - severityRank(b))[0] || {};
         },
-        showOverlay() {
-            return this.scrolledOutBanners.length > 0;
+        color() {
+            return statusColor(this.worst) || 'white';
+        },
+        icon() {
+            return ['red', 'orange', 'yellow'].includes(this.color) ? 'warning' : 'info';
         }
     },
-    methods: {
-        showAlertDetails(banner) {
-            // Only show dismiss option if the banner is dismissible
-            const onCancel = banner.dismissible !== false ? () => dismissBanner(this.$notify, banner._scope, banner.key) : null;
-            const cancelText = banner.dismissible !== false ? 'Dismiss' : null;
-
-            this.$modal.confirm(
-                String(banner.message || ''),
-                () => {
-                    if (banner.action) {
-                        banner.action.fn();
-                    }
-                },
-                onCancel,
-                'Notification',
-                banner.action ? banner.action.label : 'OK',
-                cancelText,
-                `reading-menu alert-modal ${statusColor(banner)}`
-            );
-        },
-
-        getAlertSymbol(banner) {
-            // Check if this is a bookmark banner by key pattern
-            if (banner.key && banner.key.startsWith('bookmark-')) {
-                return { type: 'material', symbol: 'bookmark' };
-            }
-            
-            // A warning sign for the critical, warning and attention colours
-            const symbols = {
-                red: { type: 'emoji', symbol: '⚠' },
-                orange: { type: 'emoji', symbol: '⚠' },
-                yellow: { type: 'emoji', symbol: '⚠' }
-            };
-            return symbols[statusColor(banner)] || { type: 'emoji', symbol: 'ℹ' };
-        },
-        statusColor
-    },
     template: html`
-        <transition name="fade">
-            <div v-if="showOverlay" class="banner-notifications-bubble selection-action-bubble">
-                <button
-                    v-for="banner in scrolledOutBanners"
-                    :key="banner._scope + '-' + banner.key"
-                    @click="showAlertDetails(banner)"
-                    :class="['button-symbol', statusColor(banner) || 'white']"
-                    :title="banner.message"
-                >
-                    <span v-if="getAlertSymbol(banner).type === 'material'" class="material-symbols-outlined">{{ getAlertSymbol(banner).symbol }}</span>
-                    <span v-else>{{ getAlertSymbol(banner).symbol }}</span>
-                </button>
-            </div>
-        </transition>
+        <Dropdown :button-class="['alert-button', color]" :icon="icon" :label="String(banners.length)"
+                  :title="banners.length + (banners.length === 1 ? ' alert' : ' alerts')" menu-class="alert-menu">
+            <BannerNotifications :banners="banners" :scope="scope" :report="false" />
+        </Dropdown>
     `
 };
 
@@ -133,6 +101,11 @@ export const BannerNotifications = {
         collapsed: {
             type: Boolean,
             default: false
+        },
+        // Off for a list inside an alert menu: it never reports itself scrolled out
+        report: {
+            type: Boolean,
+            default: true
         }
     },
     data() {
@@ -173,7 +146,7 @@ export const BannerNotifications = {
         },
         // What this instance reports to the corner tray
         trayReport() {
-            const out = this.collapsed || this.bannersScrolledOut;
+            const out = this.report && (this.collapsed || this.bannersScrolledOut);
             return { out, banners: out ? this.visibleBanners : [] };
         }
     },
@@ -271,7 +244,7 @@ export const BannerNotifications = {
         statusColor
     },
     template: html`
-        <div v-if="visibleBanners.length && !collapsed" class="banner-notifications-container">
+        <div v-if="visibleBanners.length && !collapsed" class="banner-notifications-container stack">
             <transition-group name="expand">
                 <template v-for="banner in visibleBanners" :key="banner.key">
                     <div :class="['banner-notification', 'card', statusColor(banner)]" style="display: flex; align-items: center; justify-content: space-between; gap: var(--padding-sm);">
@@ -307,3 +280,6 @@ export const BannerNotifications = {
         <slot v-else-if="!collapsed" name="empty"></slot>
     `
 };
+
+// Defined above BannerNotifications, which its menu draws
+AlertMenu.components.BannerNotifications = BannerNotifications;

@@ -5,11 +5,11 @@ import { PrimaryNavComponent } from './index.js';
 import { Auth, authState, AUTH_STATUS } from './index.js';
 import { NavigationRegistry } from './index.js';
 import { PacklistContent, InventoryContent, ScheduleContent, ReportsContent, NoticesContent } from './index.js';
-import { DashboardCell, DashboardArrangeLayer, observeDashboardGrid, stopObservingDashboardGrid, measureDashboardGrid, noticesOnDashboard, NOTICES_PATH, gridAreaStyle, dashboardGridStyle, DASHBOARD_CELLS, cleanPath } from './index.js';
+import { DashboardCell, DashboardArrangeLayer, observeDashboardGrid, stopObservingDashboardGrid, measureDashboardGrid, gridAreaStyle, dashboardGridStyle, DASHBOARD_CELLS, cleanPath } from './index.js';
 import { hamburgerMenuRegistry } from './index.js';
 import { undoRegistry } from './index.js';
 import { Requests, getReactiveStore, appSettings, saveDirtyStoresToUserData, getShortageAlertsStore, getShortageAlertDays, shortageBanner } from './index.js';
-import { BannerNotifications, NotificationBubbleOverlay, notificationBus } from './index.js';
+import { BannerNotifications, notificationBus } from './index.js';
 import { SEVERITY } from './index.js';
 import { isLocalhost } from '../data_management/utils/helpers.js';
 import { CONNECTION, checkConnection, networkState, whenConnected } from '../data_management/utils/networkState.js';
@@ -36,7 +36,6 @@ const App = {
         'reports-content': ReportsContent,
         'notices-content': NoticesContent,
         BannerNotifications,
-        NotificationBubbleOverlay,
         DashboardCell,
         DashboardArrangeLayer,
     },
@@ -116,14 +115,14 @@ const App = {
             if (authState.reason === 'unavailable') {
                 return { ...banner, visible: true, message: 'The sign-in service is unreachable; retrying every minute. Your unsaved changes are kept.', action: { label: 'Try again', fn: () => Auth.renew() } };
             }
-            return { ...banner, visible: true, severity: SEVERITY.critical, message: 'Your sign-in has ended. Sign in again to keep working: your unsaved changes are kept.', action: { label: 'Sign in', fn: () => Auth.renew() } };
+            return { ...banner, visible: true, strip: true, severity: SEVERITY.critical, message: 'Your sign-in has ended. Sign in again to keep working: your unsaved changes are kept.', action: { label: 'Sign in', fn: () => Auth.renew() } };
         },
         // The app blocked a change to data it holds (reportIntegrityError): nothing was saved by it.
         // A refresh reloads everything and keeps unsaved table edits (backed up first); inside a
         // write, saving is off until then. A refresh needs the connection, so offline it waits.
         integrityBanner() {
             const integrity = this.dataIntegrity;
-            const banner = { key: 'data-integrity', severity: SEVERITY.critical, dismissible: false, visible: !!integrity };
+            const banner = { key: 'data-integrity', severity: SEVERITY.critical, dismissible: false, visible: !!integrity, strip: true };
             if (!integrity) return banner;
             const message = integrity.write
                 ? 'The app blocked a change to data it had loaded, so nothing wrong reached the sheets. Saving is turned off until you refresh; your unsaved edits are kept.'
@@ -147,6 +146,7 @@ const App = {
                     message: `Login Issue: ${this.permissionsWarning}`,
                     visible: !!this.permissionsWarning,
                     dismissible: false,
+                    strip: true,
                     action: {
                         label: 'Log Out',
                         fn: () => this.logout()
@@ -157,7 +157,8 @@ const App = {
                     severity: SEVERITY.critical,
                     message: `Sign-in: ${this.authError}`,
                     visible: !!this.authError,
-                    dismissible: false
+                    dismissible: false,
+                    strip: true
                 },
                 this.sessionBanner,
                 {
@@ -166,6 +167,7 @@ const App = {
                     message: 'A new version of the app is available. Editing is turned off until you refresh.',
                     visible: this.updateAvailable,
                     dismissible: false,
+                    strip: true,
                     action: {
                         label: 'Refresh Now',
                         fn: () => this.refreshToLatest()
@@ -210,15 +212,14 @@ const App = {
         dashboardGrid() {
             return this.isDashboard ? dashboardGridStyle() : null;
         },
-        // The app banners at the top of the page. The notices page draws them itself, and so does
-        // the dashboard's notices card while it's on the grid.
-        showTopBanners() {
-            if (this.currentPage === NOTICES_PATH) return false;
-            return !(this.isDashboard && this.isAuthenticated && !this.isDashboardInitialLoad && noticesOnDashboard());
+        // States that stop work (signed out, a sign-in problem, a new version, blocked data): the
+        // red strip at the top of the page, until resolved
+        stripBanners() {
+            return this.appBanners.filter(b => b.strip);
         },
-        // A dashboard without a notices card keeps the screen for cards: banners go to the corner tray
-        collapseTopBanners() {
-            return this.isDashboard && this.isAuthenticated;
+        // Every other app banner: the app bar's alert button (and the notices page and card)
+        alertBanners() {
+            return this.appBanners.filter(b => !b.strip && b.visible && !this.notificationBus.isDismissed('app', b.key));
         },
         // Reactive containers based on current page and authentication state
         containers() {
@@ -492,6 +493,7 @@ const App = {
                 :is-authenticated="isAuthenticated"
                 :is-auth-loading="isAuthLoading"
                 :current-user="currentUser"
+                :alert-banners="alertBanners"
                 @toggle-menu="toggleMenu"
                 @navigate-to-path="navigateToPath"
                 @login="login"
@@ -499,7 +501,7 @@ const App = {
             </primary-nav>
 
             <div id="app-content" :class="{ 'dashboard': isDashboard, 'arranging': arranging }" :style="dashboardGrid">
-                <BannerNotifications v-if="showTopBanners" :banners="appBanners" scope="app" :collapsed="collapseTopBanners" />
+                <BannerNotifications :banners="stripBanners" scope="app" :report="false" class="critical-strip" />
 
                 <!-- Dashboard first load: loading cards over the grid's cells -->
                 <transition-group name="longfade" appear>
@@ -612,8 +614,6 @@ const App = {
                     ></app-modal>
                 </transition-group>
             </div>
-            <!-- Global notification bubble overlay -->
-            <NotificationBubbleOverlay />
         </div>
     `
 };

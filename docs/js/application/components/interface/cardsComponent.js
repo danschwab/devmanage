@@ -303,6 +303,10 @@ export const CardsComponent = {
         this._stickyHeader?.teardown();
     },
     methods: {
+        // A material symbol name ('chevron_right') rather than a glyph
+        isSymbolName(text) {
+            return typeof text === 'string' && /^[a-z][a-z0-9_]*$/.test(text);
+        },
         highlightText(text) {
             return this.searchActive ? this.search.highlightRawText(text) : escapeHtml(text);
         },
@@ -522,7 +526,7 @@ export const CardsComponent = {
                                 :disabled="isActionDisabled(card)"
                                 :title="effectiveAction.label || 'Details'"
                                 @click.stop="performAction(card)"
-                            >{{ effectiveAction.label || effectiveAction.icon || '☷' }}</button>
+                            ><template v-if="effectiveAction.label">{{ effectiveAction.label }}</template><span v-else-if="isSymbolName(effectiveAction.icon)" class="material-symbols-outlined">{{ effectiveAction.icon }}</span><template v-else>{{ effectiveAction.icon || '›' }}</template></button>
                         </div>
                     </div>
                 </div>

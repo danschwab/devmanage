@@ -477,7 +477,7 @@ export function resolveView(fields, view, opts = {}) {
  * @property {'navigate'|'run'|'details'|'none'} kind
  * @property {'button'|'row'} trigger
  * @property {string} [label]
- * @property {string} [icon]        a glyph ('☷') or a material symbol name ('calendar_month')
+ * @property {string} [icon]        a glyph or a material symbol name ('calendar_month'); default the chevron ('chevron_right')
  * @property {string} [headerIcon]  the action column's header (glyph or symbol name)
  * @property {string} [title]       the button's tooltip
  * @property {(row) => string} [to]
@@ -508,7 +508,7 @@ export function resolveAction(actionDef, resolved, opts = {}) {
             kind,
             trigger,
             label: def.label || '',
-            icon: def.icon || (def.label ? '' : '☷'),
+            icon: def.icon || (def.label ? '' : 'chevron_right'),
             headerIcon: def.headerIcon || '',
             title: def.title || '',
             to: kind === 'navigate' ? def.to : null,
@@ -517,7 +517,7 @@ export function resolveAction(actionDef, resolved, opts = {}) {
         };
     }
     if (resolved?.hasDetails || opts.hasRowDetails) {
-        return { kind: 'details', trigger, label: def.label || '', icon: def.icon || '☷', headerIcon: def.headerIcon || '', title: def.title || '', to: null, run: null, disabled };
+        return { kind: 'details', trigger, label: def.label || '', icon: def.icon || 'chevron_right', headerIcon: def.headerIcon || '', title: def.title || '', to: null, run: null, disabled };
     }
     return { kind: 'none', trigger: 'button', label: '', icon: '', headerIcon: '', title: '', to: null, run: null, disabled: null };
 }

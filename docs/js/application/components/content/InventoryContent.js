@@ -544,6 +544,11 @@ export const InventoryContent = {
         hamburgerMenuRegistry.registerMenu('inventory', {
             // ProposalMenuComponent draws items only on a proposal page
             components: [InventoryMenuComponent, ProposalMenuComponent, DashboardToggleComponent],
+            // Related pages, beside the breadcrumb: Proposals, from the inventory and its categories
+            links: (path) => {
+                const { category, subRoute, proposals } = parseInventoryPath(path);
+                return !proposals && !subRoute && (path === 'inventory' || category) ? [{ label: 'Proposals', path: PROPOSALS_PATH }] : [];
+            },
             props: {
                 refreshCallback: this.handleRefresh,
                 navigateToPath: this.navigateToPath,
@@ -600,11 +605,6 @@ export const InventoryContent = {
                 :empty-message="isCategoriesView ? 'No categories available' : 'No inventory items found across all categories'"
                 @refresh="handleRefresh"
             >
-                <template #header-area>
-                    <div class="button-bar">
-                        <button class="purple" @click="navigateToPath(PROPOSALS_PATH)">View Proposals</button>
-                    </div>
-                </template>
                 <template #cell="{ row, field }">
                     <button
                         v-if="field.key === 'tab'"
